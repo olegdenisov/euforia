@@ -74,4 +74,4 @@ AR-A02 сохраняет обязательные условия [матриц�
 
 ## Stage 14 · решения владельца
 
-[MP-01–MP-08](migration/MIGRATION_PLAN.md#mp) утверждают Б по WF08 и сроки TRANSFER. [IW-01–IW-07](architecture/DEVELOPMENT_WORKFLOW.md#iw) задают основной процесс Codex для VS1 и условный допуск дополнительных инструментов. [План](implementation/IMPLEMENTATION_ROADMAP.md) сохраняет Architecture Baseline 1.0, все 14 Accepted и обязательные условия. Выбор пути состоялся, доказательства реализации и Q14 открыты.
+[MP-01–MP-08](migration/MIGRATION_PLAN.md#mp) утверждают Б по WF08 и сроки TRANSFER. [IW-01–IW-07](architecture/DEVELOPMENT_WORKFLOW.md#iw) задают основной процесс Codex для VS1 и условный допуск дополнительных инструментов. [План](implementation/IMPLEMENTATION_ROADMAP.md) сохраняет Architecture Baseline 1.0, все 14 Accepted и обязательные условия. Выбор пути состоялся, доказательства реализации и Q14 открыты. Организация Stage 15.0 — [IR-01–IR-05](architecture/DEVELOPMENT_WORKFLOW.md#ir).

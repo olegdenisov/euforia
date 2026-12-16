@@ -1,14 +1,16 @@
 # AGENTS.md
 
-Euforia MVP 1.0 «Переправа» — автономная текстовая игра Python 3. Русские интерфейс, комментарии и сообщения коммитов, отступ 4 пробела. Stage 14 завершён планом. Stage 15 только после разрешения владельца, начать с PF-01. Основной инструмент VS1 — Codex.
+Euforia MVP 1.0 «Переправа» — автономная текстовая игра Python 3. Русские интерфейс, комментарии и сообщения коммитов, отступ 4 пробела. План Stage 14 согласован. Stage 15 начат по [IR-01–IR-05](docs/architecture/DEVELOPMENT_WORKFLOW.md#ir). Основной инструмент VS1 — Codex.
 
 - [Статус](docs/PROJECT_STATUS.md) → [Architecture Baseline 1.0](docs/ARCHITECTURE_BASELINE.md) → [Implementation Roadmap](docs/implementation/IMPLEMENTATION_ROADMAP.md). Приоритет у решения владельца, затем MVP, Domain Model, Stage 8–10 и уточнений Stage 11 по правилам основы. Прототип служит источником сравнительных проб.
-- Выбрать одну разрешённую задачу с подтверждёнными предшественниками из [PF](docs/implementation/PREFLIGHT_CHECKLIST.md) или [VS1](docs/implementation/VS1_TASKS.md). Читать её строку, названные первичные разделы и затронутые интерфейсы. Изменения требований, архитектуры, гарантий и границ вернуть владельцу.
+- Выбрать разрешённую задачу [PF](docs/implementation/PREFLIGHT_CHECKLIST.md) или [пакет VS1](docs/implementation/VS1_TASKS.md#wp) в пределах задания. Для каждой задачи проверить предшественников по IR-02, читать её строку, названные первичные разделы и затронутые интерфейсы. Изменения требований, архитектуры, гарантий и границ вернуть владельцу.
 - Прототип заморожен. Будущие euforia/ и tests_mvp/ изолировать от старых модулей, ввода, тестов и сохранений. Планируются запуск `python3 -X utf8 -m euforia` и проверки `python3 -X utf8 check_mvp.py`, пока недоступны. Целевые тесты, отрицательная проба и регрессии по [стратегии](docs/testing/TESTING_STRATEGY.md#readiness).
-- Сверить корень, HEAD, статус, индекс и новые файлы до и после. Сохранить чужие изменения. Без разрешения исключить commit, push, rebase и сброс. Передать фактический diff и результаты на [независимое ревью](docs/implementation/TASK_EXECUTION_GUIDE.md#handoff) в новой сессии.
+- Сверить корень, HEAD, статус, индекс и новые файлы до и после. Сохранить чужие изменения. Ветки, worktree и локальные коммиты принятых пакетов допустимы только по IR-03. Для push, merge, rebase, reset, force push и удаления чужих изменений получить отдельное разрешение владельца. Передать фактический diff и результаты на [независимое ревью](docs/implementation/TASK_EXECUTION_GUIDE.md#handoff) в новой сессии.
 - По TS-06 обновлять основу при согласовании решений, статус при завершении этапа или среза, [карту](docs/DOCUMENTATION_INDEX.md) при изменении структуры. Сохранять исторические отчёты.
 
 ## Замороженный прототип · только для справки
+
+Инструкции ниже применимы исключительно к анализу и сравнительным проверкам старого кода. Они не задают требований к `euforia/` и `tests_mvp/`.
 
 Python 3 text game — a clone of the Soviet «Королевство Эйфория». No dependencies, no packaging, no CI: a flat set of modules run from the repo root. UI strings, comments and commit messages are Russian; keep new UI text Russian.
 

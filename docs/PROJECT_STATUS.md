@@ -1,6 +1,6 @@
-# Euforia · состояние проекта на Stage 14
+# Euforia · состояние проекта на Stage 15.0
 
-**Ready for Implementation Preflight** · [отчёт Stage 13](migration/MIGRATION_REPORT.md) · [утверждённая основа](ARCHITECTURE_BASELINE.md) · [карта](DOCUMENTATION_INDEX.md).
+**Implementation Preflight · PF-01 Passed** · [отчёт Stage 13](migration/MIGRATION_REPORT.md) · [утверждённая основа](ARCHITECTURE_BASELINE.md) · [карта](DOCUMENTATION_INDEX.md).
 
 |Этап|Что завершено|Предел вывода|
 |---|---|---|
@@ -12,7 +12,8 @@
 |12|Завершено [независимое ревью](architecture/review/ARCHITECTURE_REVIEW.md), подготовлены [14 рекомендаций](architecture/review/ADR_REVIEW_MATRIX.md)|[Рекомендации Stage 12](architecture/review/ARCHITECTURE_REVIEW_REPORT.md) переданы владельцу|
 |12.1|AR-D01–03 внесены, AR-R01–03 закрыты на уровне спецификаций, выполнена целевая сверка V1–V5|На входе Stage 13 приняты все 14 ADR, включая редакции 007 и 013 с AR-D01–03. [Обязательные условия](ARCHITECTURE_BASELINE.md#ar) открыты|
 |13|Architecture Baseline 1.0 утверждена. Подготовлены [план](migration/MIGRATION_PLAN.md) и [матрица переноса](migration/LEGACY_REUSE_MATRIX.md)|Принят путь Б. TRANSFER открыт на VS1/3/5|
-|14 · текущий|[План](implementation/IMPLEMENTATION_ROADMAP.md), MP и IW зафиксированы|[Отчёт](implementation/IMPLEMENTATION_ROADMAP_REPORT.md). Реализация и квалификация не начаты|
+|14 · согласован|[План](implementation/IMPLEMENTATION_ROADMAP.md), MP и IW зафиксированы|[Отчёт](implementation/IMPLEMENTATION_ROADMAP_REPORT.md). Реализация и квалификация не начаты|
+|15.0 · текущий|[IR-01–IR-05](architecture/DEVELOPMENT_WORKFLOW.md#ir) зафиксированы, [PF-01](implementation/PREFLIGHT_CHECKLIST.md) пройден|PF-02 и PF-03 доступны независимо, обе задачи ещё не начаты|
 
 В репозитории есть [старый прототип](../AGENTS.md). Срезы нового MVP ещё предстоит реализовать. Приёмочных прогонов, квалификации носителя, измерений и наблюдений за игроками на текущем этапе нет.
 
@@ -25,4 +26,6 @@
 
 ## Ближайшая граница
 
-После согласования Stage 15 начать с [PF-01](implementation/PREFLIGHT_CHECKLIST.md) через Codex. Готовность плана не подтверждает [готовность разработки, среза или среды](testing/TESTING_STRATEGY.md#readiness).
+База PF-01 · `/Users/olegdenisov/src/euforia`, `master`, HEAD `27ec38c13037f470eb60c88cad8cc7105613519d`. До сверки дерево и индекс чистые. На выходе к HEAD добавлены только незакоммиченные правки Stage 15.0 в AGENTS.md, docs/{ARCHITECTURE_BASELINE, DOCUMENTATION_INDEX, PROJECT_STATUS}.md, docs/architecture/DEVELOPMENT_WORKFLOW.md и docs/implementation/{IMPLEMENTATION_ROADMAP, PREFLIGHT_CHECKLIST, TASK_EXECUTION_GUIDE, VS1_TASKS}.md. Индекс без изменений, новых файлов нет.
+
+Для PF-02 передать эту редакцию вместе с рабочим diff и сверить базу перед пробой. Готовность плана не подтверждает [готовность разработки, среза или среды](testing/TESTING_STRATEGY.md#readiness).
