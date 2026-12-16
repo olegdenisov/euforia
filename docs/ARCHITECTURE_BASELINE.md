@@ -1,15 +1,15 @@
 # «Переправа» · согласованная основа
 
-Индекс на Stage 12.1. [Статус](PROJECT_STATUS.md) · [Маршруты чтения](DOCUMENTATION_INDEX.md) · [Проверки](testing/TEST_COVERAGE_MATRIX.md). При расхождении действует явное решение владельца, затем MVP, Domain Model, согласованные пакеты Stage 8, 9, 10 и уточнения Stage 11 в этом порядке. Далее применимы вспомогательные материалы, последними — концепция и прототип. Уточнения заменяют ранние варианты в пределах решения.
+Индекс на Stage 13. [Статус](PROJECT_STATUS.md) · [Маршруты чтения](DOCUMENTATION_INDEX.md) · [Проверки](testing/TEST_COVERAGE_MATRIX.md). При расхождении действует явное решение владельца, затем MVP, Domain Model, согласованные пакеты Stage 8, 9, 10 и уточнения Stage 11 в этом порядке. Далее применимы вспомогательные материалы, последними — концепция и прототип. Уточнения заменяют ранние варианты в пределах решения.
 
 ## Утверждено
 
 - [MVP 1.0](planning/MVP_DECISION_LOG.md#owner) · [границы и AC](planning/MVP_SCOPE.md) · [срезы](planning/MVP_VERTICAL_SLICES.md). Вариант B, П1–П3, F1–F10, R01–R10, AC01–AC18, VS1–VS5. Два места, четыре группы, одна переправа, закрытый обмен. Один план на год, мандат переживает смену лица. Горизонт 20 лет. Русский CLI и тот же путь без UI, автономно без сети и моделей.
 - [Domain Model 1.0](domain/DOMAIN_DECISION_LOG.md) · [D01–D16](domain/DOMAIN_MODEL.md) · [I01–I32](domain/DOMAIN_INVARIANTS.md). OD-01 задаёт контрольную политику максимума, OD-02 — равный круг по единице при споре. OD-03 принимает пакет с [поправками DM-R01–DM-R13](domain/DOMAIN_FINALIZATION_REPORT.md#matrix). OD-04 сохраняет открытые исследования и границы делегирования.
 
-## Рабочая основа
+## Architecture Baseline 1.0
 
-**12 ADR Accepted. ADR-007 и ADR-013 остаются Proposed.** Окончательное утверждение Architecture Baseline 1.0 ожидается. [Решения и обязательные условия](#ar). Статусы ADR-C в старых реестрах относятся к кандидатам. Детали и пределы решений — по ссылкам.
+**Утверждена владельцем в задании Stage 13. Все 14 ADR Accepted.** [Решения и обязательные условия](#ar). Статусы ADR-C в старых реестрах относятся к кандидатам. Детали и пределы решений — по ссылкам.
 
 |Stage 8 · [реестр](architecture/ARCHITECTURE_DECISION_LOG.md)|Суть|
 |---|---|
@@ -24,7 +24,7 @@
 |Stage 9 · [реестр](simulation/SIMULATION_DECISION_LOG.md)|Суть|
 |---|---|
 |[ADR-006](architecture/adr/006-time.md) · Accepted|Логическое открытие A, сроки в именованных точках, после закрытия следующее A или финал|
-|[ADR-007](architecture/adr/007-scheduler.md) · Proposed|Явные вызовы A–H, проверяемые зависимости и барьеры доступности|
+|[ADR-007](architecture/adr/007-scheduler.md) · Accepted|Явные вызовы A–H, проверяемые зависимости и барьеры доступности|
 |[ADR-008](architecture/adr/008-random-inputs.md) · Accepted|Адресуемые внешние воздействия, принятые значения и точный повтор|
 |[ADR-009](architecture/adr/009-delivery.md) · Accepted|Датированные доставки и проекции по правам получателя|
 
@@ -35,7 +35,7 @@
 |[ADR-010](architecture/adr/010-storage.md) · Accepted|Локальная SQLite на кампанию, один процесс-владелец, ключи и секции|
 |[ADR-011](architecture/adr/011-snapshots.md) · Accepted|Полный снимок настоящего, неизменяемые свидетельства и общий префикс|
 |[ADR-012](architecture/adr/012-commit-recovery.md) · Accepted|Условная долговечная запись, барьеры и установление неизвестного исхода до продолжения|
-|[ADR-013](architecture/adr/013-continuations.md) · Proposed|Точная версия предка, собственное право продолжения, независимые ветви|
+|[ADR-013](architecture/adr/013-continuations.md) · Accepted|Точная версия предка, собственное право продолжения, независимые ветви|
 |[ADR-014](architecture/adr/014-save-format.md) · Accepted|Точный канон, манифест редакций и совместимость по действию|
 
 <a id="pd"></a>
@@ -60,9 +60,9 @@
 - **TS-06** · ARCHITECTURE_BASELINE обновлять при согласовании решений, PROJECT_STATUS при завершении этапа или среза, DOCUMENTATION_INDEX при изменении структуры документации. На Stage 14 предусмотреть краткую навигацию в AGENTS.md. Малые задачи сами по себе обновления всех индексов не требуют.
 
 <a id="ar"></a>
-## Решения владельца Stage 12.1
+## Решения владельца Stage 12.1 и Stage 13
 
-[Итог и лист согласования](architecture/review/ARCHITECTURE_FINALIZATION_REPORT.md) · AR-D01 [допуск восстановленного экземпляра](persistence/PERSISTENCE_TRANSACTIONS_AND_RECOVERY.md#authority) · AR-D02 [вход B.01](simulation/SIMULATION_SCHEDULER.md#register) · AR-D03 [локальные профили](simulation/SIMULATION_SCHEDULER.md#local). Статусы выше отражают AR-A01–03. По AR-A04 действуют [ограничения сложности](architecture/review/ARCHITECTURE_REVIEW.md#cost).
+[Итог и лист согласования](architecture/review/ARCHITECTURE_FINALIZATION_REPORT.md) · AR-D01 [допуск восстановленного экземпляра](persistence/PERSISTENCE_TRANSACTIONS_AND_RECOVERY.md#authority) · AR-D02 [вход B.01](simulation/SIMULATION_SCHEDULER.md#register) · AR-D03 [локальные профили](simulation/SIMULATION_SCHEDULER.md#local). После AR-A01–03 владелец окончательно принял редакции Stage 12.1 для ADR-007 с AR-D02/03 и ADR-013 с AR-D01. Монотонное поколение кампании требует доверенной локальной координации вне откатываемой БД. При недоказанной свежести доступно только чтение. По AR-A04 действуют [ограничения сложности](architecture/review/ARCHITECTURE_REVIEW.md#cost).
 
 AR-A02 сохраняет обязательные условия [матрицы](architecture/review/ADR_REVIEW_MATRIX.md) и [листа Stage 12](architecture/review/ARCHITECTURE_APPROVAL_CHECKLIST.md). Выполнение и доказательства остаются открытыми.
 

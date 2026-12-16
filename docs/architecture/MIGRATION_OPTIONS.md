@@ -5,7 +5,11 @@ status: Proposed
 
 # WF08 · от прототипа к «Переправе»
 
-**Proposed · ADR-C03 → [ADR-005](adr/005-migration.md).** Сравниваем по [Q05 и WF08](../planning/MVP_REQUIREMENTS_TRACEABILITY.md#comparison) с поправкой [ревью аудита](../audit/AUDIT_REVIEW.md#migration) на два перехода. Оцениваем направление, сроки и порядок замены файлов не определены.
+**Stage 13 · Ready for Migration Approval.** [ADR-005](adr/005-migration.md) принят. По итогам [сравнения двух путей](../migration/MIGRATION_PLAN.md) рекомендуется самостоятельный вход в том же репозитории. При постепенном выделении остаются записи из бала и возврата, а G1 уже требует независимого цикла. [Матрица](../migration/LEGACY_REUSE_MATRIX.md) допускает перенос отдельных входов после проверки. [Пробы и ограничения](../migration/MIGRATION_REPORT.md) · WF08 открыт до решения владельца и свидетельств VS1/3/5.
+
+## Исходная оценка Stage 8
+
+Сравниваем по [Q05 и WF08](../planning/MVP_REQUIREMENTS_TRACEABILITY.md#comparison) с поправкой [ревью аудита](../audit/AUDIT_REVIEW.md#migration) на два перехода. Оцениваем направление, сроки и порядок замены файлов не определены.
 
 ## Повторное обследование 15.12.2026
 
