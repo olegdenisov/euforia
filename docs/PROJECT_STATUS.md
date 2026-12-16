@@ -1,6 +1,6 @@
 # Euforia · состояние проекта на Stage 15.0
 
-**Implementation Preflight · PF-02 принят с исключением · PF-03 принят · PF-04/05 на ревью** · [отчёт Stage 13](migration/MIGRATION_REPORT.md) · [утверждённая основа](ARCHITECTURE_BASELINE.md) · [карта](DOCUMENTATION_INDEX.md).
+**Implementation Preflight · PF-02 принят с исключением · PF-03–05 приняты · PF-06 на ревью** · [отчёт Stage 13](migration/MIGRATION_REPORT.md) · [утверждённая основа](ARCHITECTURE_BASELINE.md) · [карта](DOCUMENTATION_INDEX.md).
 
 |Этап|Что завершено|Предел вывода|
 |---|---|---|
@@ -20,7 +20,7 @@
 ## Что остаётся открытым
 
 - [Q10–Q13](planning/MVP_OPEN_QUESTIONS.md#q10) получили проектные ответы в согласованных пределах. Нужны свидетельства границ записи и отказа, детерминизма в объявленной среде, доступности версий, восстановления и разделения знаний.
-- Codex остаётся основным для VS1 по [PF-D01–04](architecture/DEVELOPMENT_WORKFLOW.md#pf-d). PF-10 и PF-11 открыты до применения дополнительных средств. Открыты квалификация SQLite/VFS, состав поставки и CI, проверка барьеров, конкретные поддерживаемые редакции. Дальнейшие доказательства WF08 собираются и на срезах.
+- Codex остаётся основным для VS1 по [PF-D01–04](architecture/DEVELOPMENT_WORKFLOW.md#pf-d). PF-10 и PF-11 открыты до применения дополнительных средств. Открыты квалификация SQLite/VFS, состав поставки и CI, проверка барьеров продуктового пути, конкретные поддерживаемые редакции. Дальнейшие доказательства WF08 собираются и на срезах.
 - [Исследования Stage 7](domain/DOMAIN_FINALIZATION_REPORT.md#research) включают Q15, N02, N04, N06, DM-R14–DM-R16, H1 (отклик), H2 (темп и понимание), H3 (осмысленность выбора). Нужны параметры и обычный старт, зафиксированные воздействия, до замеров согласованная машина. Обязательность протоколов не гарантирует достижения ориентиров.
 - [Q16–Q18](planning/MVP_OPEN_QUESTIONS.md#q16) отложены за MVP. Масштаб, внешние знания и расширение экономики не входят в ближайший план. Индивидуальное решение и пакет четырёх групп проверяются уже в VS2.
 
@@ -28,4 +28,4 @@
 
 База PF-01 · `/Users/olegdenisov/src/euforia`, `master`, HEAD `27ec38c13037f470eb60c88cad8cc7105613519d`. До сверки дерево и индекс чистые. На выходе к HEAD добавлены только незакоммиченные правки Stage 15.0 в AGENTS.md, docs/{ARCHITECTURE_BASELINE, DOCUMENTATION_INDEX, PROJECT_STATUS}.md, docs/architecture/DEVELOPMENT_WORKFLOW.md и docs/implementation/{IMPLEMENTATION_ROADMAP, PREFLIGHT_CHECKLIST, TASK_EXECUTION_GUIDE, VS1_TASKS}.md. Индекс без изменений, новых файлов нет.
 
-Редакция PF-02 и база PF-03 — `2b7db6a8d6b0acf15a7bc28758009bbc5abd7563`. На базе `b62dfc47e5ef5d43b4842a9fb4a83d52c5d37cac` [PF-04](implementation/PREFLIGHT_CHECKLIST.md#pf04) и [PF-05](implementation/PREFLIGHT_CHECKLIST.md#pf05) прошли локальные пробы. До PF-06 требуется независимое ревью и приёмка PF-04 по IR-02. Готовность плана не подтверждает [готовность разработки, среза или среды](testing/TESTING_STRATEGY.md#readiness).
+Редакция PF-02 и база PF-03 — `2b7db6a8d6b0acf15a7bc28758009bbc5abd7563`. Владелец принял [PF-04](implementation/PREFLIGHT_CHECKLIST.md#pf04) и [PF-05](implementation/PREFLIGHT_CHECKLIST.md#pf05) на `3ad72b55013fbeedb0b2cf66d6b31c915e135313` со всеми условиями ревью. [PF-06](implementation/PREFLIGHT_CHECKLIST.md#pf06) проверена локально. До VS1-T01 нужны независимое ревью и приёмка PF-06 по IR-02. По IR-05 стенд PF-09 нужен к окончательной приёмке MVP. Готовность плана не подтверждает [готовность разработки, среза или среды](testing/TESTING_STRATEGY.md#readiness).
