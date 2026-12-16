@@ -1,8 +1,18 @@
 # AGENTS.md
 
+Euforia MVP 1.0 «Переправа» — автономная текстовая игра Python 3. Русские интерфейс, комментарии и сообщения коммитов, отступ 4 пробела. Stage 14 завершён планом. Stage 15 только после разрешения владельца, начать с PF-01. Основной инструмент VS1 — Codex.
+
+- [Статус](docs/PROJECT_STATUS.md) → [Architecture Baseline 1.0](docs/ARCHITECTURE_BASELINE.md) → [Implementation Roadmap](docs/implementation/IMPLEMENTATION_ROADMAP.md). Приоритет у решения владельца, затем MVP, Domain Model, Stage 8–10 и уточнений Stage 11 по правилам основы. Прототип служит источником сравнительных проб.
+- Выбрать одну разрешённую задачу с подтверждёнными предшественниками из [PF](docs/implementation/PREFLIGHT_CHECKLIST.md) или [VS1](docs/implementation/VS1_TASKS.md). Читать её строку, названные первичные разделы и затронутые интерфейсы. Изменения требований, архитектуры, гарантий и границ вернуть владельцу.
+- Прототип заморожен. Будущие euforia/ и tests_mvp/ изолировать от старых модулей, ввода, тестов и сохранений. Планируются запуск `python3 -X utf8 -m euforia` и проверки `python3 -X utf8 check_mvp.py`, пока недоступны. Целевые тесты, отрицательная проба и регрессии по [стратегии](docs/testing/TESTING_STRATEGY.md#readiness).
+- Сверить корень, HEAD, статус, индекс и новые файлы до и после. Сохранить чужие изменения. Без разрешения исключить commit, push, rebase и сброс. Передать фактический diff и результаты на [независимое ревью](docs/implementation/TASK_EXECUTION_GUIDE.md#handoff) в новой сессии.
+- По TS-06 обновлять основу при согласовании решений, статус при завершении этапа или среза, [карту](docs/DOCUMENTATION_INDEX.md) при изменении структуры. Сохранять исторические отчёты.
+
+## Замороженный прототип · только для справки
+
 Python 3 text game — a clone of the Soviet «Королевство Эйфория». No dependencies, no packaging, no CI: a flat set of modules run from the repo root. UI strings, comments and commit messages are Russian; keep new UI text Russian.
 
-## Commands
+### Commands
 
 - Play: `python3 main.py` (interactive; clears the terminal and reads stdin)
 - Tests: `cd tests && python3 -m unittest test_ask -v`
@@ -10,7 +20,7 @@ Python 3 text game — a clone of the Soviet «Королевство Эйфор
   - Tests rely on `sys.path.append('..')`, so they only import correctly with `tests/` as the working directory.
 - No formatter/linter/typechecker is configured; match surrounding style (4-space indents, docstrings/comments in Russian).
 
-## Structure and wiring
+### Structure and wiring
 
 - `main.py` is the only entry point. It constructs `Say` → `Ask(say)` → `Data(ask)` → `Info(data)` → `Act(data, ask)`, then the enabled events.
 - Modules are flat and imported by basename (`from data import Data`); there are no packages or `__init__.py`. `main.py` injects the events directory with `sys.path.append('./events')`, so event modules use flat imports too (`from event import Event`).
@@ -18,7 +28,7 @@ Python 3 text game — a clone of the Soviet «Королевство Эйфор
 - `Caravan` is the only event that currently works and the only one enabled. `market.py`, `distribute.py`, `church.py`, `inheritance.py` reference old module-level globals (`data`, `say`, `ask`, `act`) that no longer exist and will crash if enabled; they need rewriting to use the instance attributes before use.
 - `stock.py` is a standalone price-model experiment that runs a 40-year simulation on import; it is not part of the game.
 
-## Conventions and gotchas
+### Conventions and gotchas
 
 - Keep I/O and randomness injectable: `Ask` accepts `input_func`/random functions, `Say` accepts `print_func`, and tests swap them in. New logic should use `self.ask` / `self.say`, not bare `input()`, `random`, or `print`.
 - `ask.rand(min, max)` is `random.randrange`, so `max` is **exclusive**. `ask.dice(p)` means `randrange(100) < p`, i.e. percent probability.

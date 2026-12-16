@@ -17,7 +17,8 @@
 |Проверки · Stage 11 с [TS](ARCHITECTURE_BASELINE.md#ts)|[Семейство и источник](testing/TEST_COVERAGE_MATRIX.md) → [метод](testing/TESTING_STRATEGY.md) → [минимум VS](testing/VERTICAL_SLICE_TEST_PLAN.md)|[Исторический отчёт](testing/TESTING_STRATEGY_REPORT.md). Ожидания задают исходные AC, D, I и согласованные контракты|
 |Stage 12 · история ревью|[Итог ревью](architecture/review/ARCHITECTURE_REVIEW_REPORT.md) → [проверки и замечания AR-R](architecture/review/ARCHITECTURE_REVIEW.md#findings) → [вердикты ADR](architecture/review/ADR_REVIEW_MATRIX.md)|[Исходный лист Stage 12](architecture/review/ARCHITECTURE_APPROVAL_CHECKLIST.md)|
 |Stage 12.1 · согласование|[Отчёт и проверки V1–V5](architecture/review/ARCHITECTURE_FINALIZATION_REPORT.md) → [статусы и условия](ARCHITECTURE_BASELINE.md#ar)|Stage 13 · Architecture Baseline 1.0 утверждена, 14 Accepted, включая [ADR-007](architecture/adr/007-scheduler.md) и [ADR-013](architecture/adr/013-continuations.md)|
-|Stage 13 · переход|[Отчёт и передача](migration/MIGRATION_REPORT.md) → [план WF08](migration/MIGRATION_PLAN.md) → [матрица переноса](migration/LEGACY_REUSE_MATRIX.md)|Ready for Migration Approval · [исходные варианты](architecture/MIGRATION_OPTIONS.md), решение владельца и проверки открыты|
+|Stage 13 · переход|[Отчёт и передача](migration/MIGRATION_REPORT.md) → [план WF08](migration/MIGRATION_PLAN.md) → [матрица переноса](migration/LEGACY_REUSE_MATRIX.md)|[MP-01–08](migration/MIGRATION_PLAN.md#mp), Б выбран, TRANSFER открыт|
+|Stage 14 · реализация|[План](implementation/IMPLEMENTATION_ROADMAP.md) → [PF](implementation/PREFLIGHT_CHECKLIST.md) → [VS1](implementation/VS1_TASKS.md)|[Задание и ревью](implementation/TASK_EXECUTION_GUIDE.md) · [отчёт](implementation/IMPLEMENTATION_ROADMAP_REPORT.md)|
 
 ## Минимальные маршруты
 

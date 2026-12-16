@@ -1,4 +1,4 @@
-# Границы переноса · Stage 13
+# Границы переноса · [MP-04](MIGRATION_PLAN.md#mp)
 
 [План и пробы](MIGRATION_PLAN.md#cases) · [владельцы](../domain/DOMAIN_OWNERSHIP.md) · [I01–32](../domain/DOMAIN_INVARIANTS.md) · [контракты модулей](../architecture/MODULE_CONTRACTS.md). VS указывает первую проверку или срок пересмотра. Строки про отключённые события описывают текст кода, их работоспособность не предполагается.
 
