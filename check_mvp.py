@@ -1,5 +1,6 @@
 """Полная локальная проверка текущего состава «Переправы» на macOS."""
 
+import errno
 import json
 import os
 import signal
@@ -7,11 +8,21 @@ import subprocess
 import sys
 import tempfile
 import time
-from contextlib import suppress
+from contextlib import nullcontext, suppress
 from pathlib import Path
 
 STEP_SECONDS = 30
 TOTAL_SECONDS = 60
+
+# До разрешения не загружаем site, окружение Python или проверяемый модуль.
+# При гибели родителя единственный писатель исчезает, чтение возвращает EOF.
+_WAIT = """
+import os, sys
+if os.read(0, 1) != b"+":
+    sys.exit(1)
+os.environ["MVP_GROUPS"] = os.path.join(os.environ["MVP_GROUPS"], str(os.getpid()))
+os.execv(sys.argv[1], sys.argv[1:])
+"""
 
 
 def stop_group(pid: int) -> None:
@@ -21,35 +32,49 @@ def stop_group(pid: int) -> None:
         os.killpg(pid, signal.SIGKILL)
 
 
+def stop_tree(group: Path) -> None:
+    # Только процессы этой группы могут регистрировать её прямых детей.
+    # Сначала останавливаем их, затем обходим детей до удаления каталога.
+    stop_group(int(group.name))
+    while True:
+        try:
+            group.rmdir()
+            return
+        except OSError as error:
+            if error.errno != errno.ENOTEMPTY:
+                raise
+        for child in group.iterdir():
+            # Вложенный шаг мог завершить удаление во время обхода.
+            with suppress(FileNotFoundError):
+                stop_tree(child)
+
+
 def step(deadline: float, *args: str) -> None:
     command = [sys.executable, "-B", "-X", "utf8", "-m", *args]
     print(*command, flush=True)
     if time.monotonic() >= deadline:
         raise SystemExit(124)
-    # Отдельная группа на шаг. Вложенная проверка оставляет внешней
-    # команде номер своей группы на случай обрыва самого pytest.
     parent = os.environ.get("MVP_GROUPS")
-    with tempfile.TemporaryDirectory(dir=parent) as tmp:
-        groups = Path(tmp)
-        env = dict(os.environ, MVP_GROUPS=str(groups))
+    with nullcontext(parent) if parent else tempfile.TemporaryDirectory() as root:
         with subprocess.Popen(
-            command, stdin=subprocess.DEVNULL, start_new_session=True, env=env
+            [sys.executable, "-I", "-S", "-c", _WAIT, *command],
+            stdin=subprocess.PIPE, start_new_session=True,
+            env=dict(os.environ, MVP_GROUPS=root),
         ) as process:
-            marker = groups / f"{process.pid}.pgid"
+            group = Path(root) / str(process.pid)
+            group.mkdir()
             try:
-                if parent:
-                    marker.touch()
                 limit = min(STEP_SECONDS, deadline - time.monotonic())
-                code = process.wait(timeout=limit)
+                if limit <= 0:
+                    raise subprocess.TimeoutExpired(command, limit)
+                # Закрытый после передачи байта канал даёт шагу пустой stdin.
+                process.communicate(b"+", timeout=limit)
+                code = process.returncode
             except subprocess.TimeoutExpired:
                 print("Превышено время проверки", file=sys.stderr)
                 raise SystemExit(124) from None
             finally:
-                # После выхода лидера в группе могут оставаться потомки.
-                stop_group(process.pid)
-                marker.unlink(missing_ok=True)
-                for nested in groups.rglob("*.pgid"):
-                    stop_group(int(nested.stem))
+                stop_tree(group)
     print("Код выхода", code, flush=True)
     if code:
         raise SystemExit(code if code > 0 else 128 - code)
