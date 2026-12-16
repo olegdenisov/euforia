@@ -151,7 +151,7 @@ status: Proposed
 |[DA05](../audit/REQUIREMENTS_TRACEABILITY.md#da05)|M|GAP-041|Видимость|34|G7 оценка 1 до помощи и голод 0 после|AC07, AC11|VS2, VS4|
 |[DA06](../audit/REQUIREMENTS_TRACEABILITY.md#da06)|W|GAP-048|Отложено|—|—|—|—|
 |[DA07](../audit/REQUIREMENTS_TRACEABILITY.md#da07)|M/W|GAP-018|Старт|02,03,06|G9 полный A1 без скрытого перехода|AC01, AC14|VS5|
-|[DA08](../audit/REQUIREMENTS_TRACEABILITY.md#da08)|M|GAP-015, GAP-017|Загрузка|01–35|G8 восстановить два B.02 и C.01|AC12|VS3, VS5|
+|[DA08](../audit/REQUIREMENTS_TRACEABILITY.md#da08)|M|GAP-015, GAP-017|Загрузка|01–35|G8 восстановить два срока для одного B.02 и срок C.01|AC12|VS3, VS5|
 |[DA09](../audit/REQUIREMENTS_TRACEABILITY.md#da09)|M/W|GAP-017|Формат|01–35|PCE-19 и 25, перенос при второй поддерживаемой схеме|AC12|VS5|
 |[DA10](../audit/REQUIREMENTS_TRACEABILITY.md#da10)|M|GAP-016|Повтор|08–10,29,35|G8 полный порядок и отличие отказа от пропуска|AC11, AC12|VS1, VS5|
 |[DA11](../audit/REQUIREMENTS_TRACEABILITY.md#da11)|W|GAP-018|Отложено|—|—|—|—|
