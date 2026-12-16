@@ -1,0 +1,65 @@
+name: Проверки Переправы
+
+on:
+    push:
+    pull_request:
+    schedule:
+        - cron: "27 3 * * 1"
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        runs-on: macos-15
+        timeout-minutes: 12
+        strategy:
+            fail-fast: false
+            matrix:
+                python: ["3.14.11", "3.15.3"]
+        env:
+            EXPECTED: ${{ matrix.python }}
+        steps:
+            - name: Зафиксировать среду
+              run: |
+                  uname -a > "$RUNNER_TEMP/check.log"
+                  sw_vers >> "$RUNNER_TEMP/check.log"
+                  test "$(uname -m)" = arm64
+            - uses: actions/checkout@v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-python@v7.1.0
+              with:
+                  python-version: ${{ matrix.python }}
+                  architecture: arm64
+            - name: Установить проверенные wheel и выполнить полный набор
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  exec > >(tee -a "$RUNNER_TEMP/check.log") 2>&1
+                  python3 -I -m venv "$RUNNER_TEMP/venv"
+                  source "$RUNNER_TEMP/venv/bin/activate"
+                  python3 -VV
+                  python3 -I - "$EXPECTED" <<'PY'
+                  import platform, sys, sysconfig
+                  print(platform.platform(), sysconfig.get_config_var("SOABI"))
+                  if not (
+                      sys.implementation.name == "cpython"
+                      and sys.version_info.releaselevel == "final"
+                      and platform.python_version() == sys.argv[1]
+                      and sys.platform == "darwin"
+                      and platform.machine() == "arm64"
+                      and not sysconfig.get_config_var("Py_GIL_DISABLED")
+                  ):
+                      sys.exit("Неизвестная среда")
+                  PY
+                  python3 -I -m pip install --only-binary=:all: --require-hashes -r requirements-dev.txt
+                  python3 -I -m pip check
+                  python3 -X utf8 check_mvp.py
+            - name: Сохранить отчёт
+              if: always()
+              uses: actions/upload-artifact@v7.0.2
+              with:
+                  name: mvp-${{ matrix.python }}
+                  path: ${{ runner.temp }}/check.log
+                  if-no-files-found: error

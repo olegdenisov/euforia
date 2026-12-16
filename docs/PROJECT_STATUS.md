@@ -1,6 +1,6 @@
-# Euforia · состояние проекта на Stage 15.0
+# Euforia · состояние проекта на Stage 15.1
 
-**Implementation Preflight · PF-02 принят с исключением · PF-03–05 приняты · PF-06 на ревью** · [отчёт Stage 13](migration/MIGRATION_REPORT.md) · [утверждённая основа](ARCHITECTURE_BASELINE.md) · [карта](DOCUMENTATION_INDEX.md).
+**Обязательные PF-01–06 завершены · идёт VS1-WP-01** · [отчёт Stage 13](migration/MIGRATION_REPORT.md) · [утверждённая основа](ARCHITECTURE_BASELINE.md) · [карта](DOCUMENTATION_INDEX.md).
 
 |Этап|Что завершено|Предел вывода|
 |---|---|---|
@@ -13,7 +13,8 @@
 |12.1|AR-D01–03 внесены, AR-R01–03 закрыты на уровне спецификаций, выполнена целевая сверка V1–V5|На входе Stage 13 приняты все 14 ADR, включая редакции 007 и 013 с AR-D01–03. [Обязательные условия](ARCHITECTURE_BASELINE.md#ar) открыты|
 |13|Architecture Baseline 1.0 утверждена. Подготовлены [план](migration/MIGRATION_PLAN.md) и [матрица переноса](migration/LEGACY_REUSE_MATRIX.md)|Принят путь Б. TRANSFER открыт на VS1/3/5|
 |14 · согласован|[План](implementation/IMPLEMENTATION_ROADMAP.md), MP и IW зафиксированы|[Отчёт](implementation/IMPLEMENTATION_ROADMAP_REPORT.md). Реализация и квалификация не начаты|
-|15.0 · текущий|[IR-01–IR-05](architecture/DEVELOPMENT_WORKFLOW.md#ir) зафиксированы, [PF-01](implementation/PREFLIGHT_CHECKLIST.md) пройден|[PF-02](implementation/PREFLIGHT_CHECKLIST.md#q14) Passed с исключением по шагу 11. [PF-03](implementation/PREFLIGHT_CHECKLIST.md#pf03) Passed · Independent Review, принят владельцем|
+|15.0 · завершён|[IR-01–IR-05](architecture/DEVELOPMENT_WORKFLOW.md#ir) зафиксированы, [PF-01](implementation/PREFLIGHT_CHECKLIST.md) пройден|[PF-02](implementation/PREFLIGHT_CHECKLIST.md#q14) Passed с исключением по шагу 11. [PF-03](implementation/PREFLIGHT_CHECKLIST.md#pf03) Passed · Independent Review. PF-04–06 приняты с условиями|
+|15.1 · текущий|Начат [VS1-WP-01](implementation/VS1_TASKS.md#wp), точные величины и идентичность|Внешние зависимости ждут независимого ревью T01 и T02 и приёмки пакета|
 
 В репозитории есть [старый прототип](../AGENTS.md). Срезы нового MVP ещё предстоит реализовать. Приёмочных прогонов, квалификации носителя, измерений и наблюдений за игроками на текущем этапе нет.
 
@@ -28,4 +29,4 @@
 
 База PF-01 · `/Users/olegdenisov/src/euforia`, `master`, HEAD `27ec38c13037f470eb60c88cad8cc7105613519d`. До сверки дерево и индекс чистые. На выходе к HEAD добавлены только незакоммиченные правки Stage 15.0 в AGENTS.md, docs/{ARCHITECTURE_BASELINE, DOCUMENTATION_INDEX, PROJECT_STATUS}.md, docs/architecture/DEVELOPMENT_WORKFLOW.md и docs/implementation/{IMPLEMENTATION_ROADMAP, PREFLIGHT_CHECKLIST, TASK_EXECUTION_GUIDE, VS1_TASKS}.md. Индекс без изменений, новых файлов нет.
 
-Редакция PF-02 и база PF-03 — `2b7db6a8d6b0acf15a7bc28758009bbc5abd7563`. Владелец принял [PF-04](implementation/PREFLIGHT_CHECKLIST.md#pf04) и [PF-05](implementation/PREFLIGHT_CHECKLIST.md#pf05) на `3ad72b55013fbeedb0b2cf66d6b31c915e135313` со всеми условиями ревью. [PF-06](implementation/PREFLIGHT_CHECKLIST.md#pf06) проверена локально. До VS1-T01 нужны независимое ревью и приёмка PF-06 по IR-02. По IR-05 стенд PF-09 нужен к окончательной приёмке MVP. Готовность плана не подтверждает [готовность разработки, среза или среды](testing/TESTING_STRATEGY.md#readiness).
+Редакция PF-02 и база PF-03 — `2b7db6a8d6b0acf15a7bc28758009bbc5abd7563`. Владелец принял [PF-04](implementation/PREFLIGHT_CHECKLIST.md#pf04) и [PF-05](implementation/PREFLIGHT_CHECKLIST.md#pf05) на `3ad72b55013fbeedb0b2cf66d6b31c915e135313` со всеми условиями ревью. [PF-06](implementation/PREFLIGHT_CHECKLIST.md#pf06) Passed · Critical Review на `84889b9cd35c51ae543863a33f1c1fd2d865fe63`, принята владельцем с PF06-N01–N04. PF-07–11 открыты. По IR-05 стенд PF-09 нужен к окончательной приёмке MVP. Готовность плана не подтверждает [готовность разработки, среза или среды](testing/TESTING_STRATEGY.md#readiness).
