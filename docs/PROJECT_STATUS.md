@@ -1,6 +1,6 @@
 # Euforia · состояние проекта на Stage 15.0
 
-**Implementation Preflight · PF-01 Passed** · [отчёт Stage 13](migration/MIGRATION_REPORT.md) · [утверждённая основа](ARCHITECTURE_BASELINE.md) · [карта](DOCUMENTATION_INDEX.md).
+**Implementation Preflight · PF-02 принят с исключением · PF-03 Passed локально** · [отчёт Stage 13](migration/MIGRATION_REPORT.md) · [утверждённая основа](ARCHITECTURE_BASELINE.md) · [карта](DOCUMENTATION_INDEX.md).
 
 |Этап|Что завершено|Предел вывода|
 |---|---|---|
@@ -13,14 +13,14 @@
 |12.1|AR-D01–03 внесены, AR-R01–03 закрыты на уровне спецификаций, выполнена целевая сверка V1–V5|На входе Stage 13 приняты все 14 ADR, включая редакции 007 и 013 с AR-D01–03. [Обязательные условия](ARCHITECTURE_BASELINE.md#ar) открыты|
 |13|Architecture Baseline 1.0 утверждена. Подготовлены [план](migration/MIGRATION_PLAN.md) и [матрица переноса](migration/LEGACY_REUSE_MATRIX.md)|Принят путь Б. TRANSFER открыт на VS1/3/5|
 |14 · согласован|[План](implementation/IMPLEMENTATION_ROADMAP.md), MP и IW зафиксированы|[Отчёт](implementation/IMPLEMENTATION_ROADMAP_REPORT.md). Реализация и квалификация не начаты|
-|15.0 · текущий|[IR-01–IR-05](architecture/DEVELOPMENT_WORKFLOW.md#ir) зафиксированы, [PF-01](implementation/PREFLIGHT_CHECKLIST.md) пройден|PF-02 и PF-03 доступны независимо, обе задачи ещё не начаты|
+|15.0 · текущий|[IR-01–IR-05](architecture/DEVELOPMENT_WORKFLOW.md#ir) зафиксированы, [PF-01](implementation/PREFLIGHT_CHECKLIST.md) пройден|[PF-02](implementation/PREFLIGHT_CHECKLIST.md#q14) Passed с исключением по шагу 11. [PF-03](implementation/PREFLIGHT_CHECKLIST.md#pf03) Passed локально, предстоит независимое ревью|
 
 В репозитории есть [старый прототип](../AGENTS.md). Срезы нового MVP ещё предстоит реализовать. Приёмочных прогонов, квалификации носителя, измерений и наблюдений за игроками на текущем этапе нет.
 
 ## Что остаётся открытым
 
 - [Q10–Q13](planning/MVP_OPEN_QUESTIONS.md#q10) получили проектные ответы в согласованных пределах. Нужны свидетельства границ записи и отказа, детерминизма в объявленной среде, доступности версий, восстановления и разделения знаний.
-- До реализации проверить [Q14](architecture/DEVELOPMENT_WORKFLOW.md) на реальной передаче задания Codex, остальные пути только до их применения. Открыты матрица Python и SQLite/VFS, состав поставки и CI, проверка барьеров, конкретные поддерживаемые редакции. Дальнейшие доказательства WF08 собираются и на срезах.
+- Codex остаётся основным для VS1 по [PF-D01–04](architecture/DEVELOPMENT_WORKFLOW.md#pf-d). PF-10 и PF-11 открыты до применения дополнительных средств. Открыты SQLite/VFS, состав поставки и CI, проверка барьеров, конкретные поддерживаемые редакции. Дальнейшие доказательства WF08 собираются и на срезах.
 - [Исследования Stage 7](domain/DOMAIN_FINALIZATION_REPORT.md#research) включают Q15, N02, N04, N06, DM-R14–DM-R16, H1 (отклик), H2 (темп и понимание), H3 (осмысленность выбора). Нужны параметры и обычный старт, зафиксированные воздействия, до замеров согласованная машина. Обязательность протоколов не гарантирует достижения ориентиров.
 - [Q16–Q18](planning/MVP_OPEN_QUESTIONS.md#q16) отложены за MVP. Масштаб, внешние знания и расширение экономики не входят в ближайший план. Индивидуальное решение и пакет четырёх групп проверяются уже в VS2.
 
@@ -28,4 +28,4 @@
 
 База PF-01 · `/Users/olegdenisov/src/euforia`, `master`, HEAD `27ec38c13037f470eb60c88cad8cc7105613519d`. До сверки дерево и индекс чистые. На выходе к HEAD добавлены только незакоммиченные правки Stage 15.0 в AGENTS.md, docs/{ARCHITECTURE_BASELINE, DOCUMENTATION_INDEX, PROJECT_STATUS}.md, docs/architecture/DEVELOPMENT_WORKFLOW.md и docs/implementation/{IMPLEMENTATION_ROADMAP, PREFLIGHT_CHECKLIST, TASK_EXECUTION_GUIDE, VS1_TASKS}.md. Индекс без изменений, новых файлов нет.
 
-Для PF-02 передать эту редакцию вместе с рабочим diff и сверить базу перед пробой. Готовность плана не подтверждает [готовность разработки, среза или среды](testing/TESTING_STRATEGY.md#readiness).
+Редакция PF-02 и база PF-03 — `2b7db6a8d6b0acf15a7bc28758009bbc5abd7563`. После независимого ревью и приёмки PF-03 доступны PF-04 и PF-05. Обе задачи ещё не начаты. Готовность плана не подтверждает [готовность разработки, среза или среды](testing/TESTING_STRATEGY.md#readiness).
