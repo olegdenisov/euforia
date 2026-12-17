@@ -18,10 +18,17 @@ sys.stdin = None
 sys.path.insert(0, sys.argv[1])
 before = set(sys.modules)
 import euforia
-import euforia.identity
+from euforia.application import Draft, confirm
+from euforia.identity import CampaignId, PlanKey, StartKey
+from euforia.simulation import _prepare, open_g1
 from euforia.quantities import Coins, Measures, PricePerMeasure
 
 assert Measures(4) * PricePerMeasure(3) == Coins(12)
+state = open_g1(StartKey(CampaignId(7)))
+view = state.summary()
+plan = confirm(state, view.crown, Draft(PlanKey(view.opening), view.crown, "Бор", 5))
+assert _prepare(state, view.crown, plan).time.cursor == 1
+assert state.time.cursor == 0
 assert Path(euforia.__file__).resolve().parent == Path(sys.argv[1]) / 'euforia'
 for name in set(sys.modules) - before:
     top = name.partition('.')[0]

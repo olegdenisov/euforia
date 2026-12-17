@@ -13,7 +13,8 @@ import os
 import time
 from pathlib import Path
 
-Path("pid").write_text(str(os.getpid()))
+Path("pid.tmp").write_text(str(os.getpid()))
+Path("pid.tmp").replace("pid")
 time.sleep(3)
 Path("late").touch()
 """
