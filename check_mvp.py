@@ -103,13 +103,13 @@ def check(directory: Path) -> int:
     step(deadline, "coverage", "combine")
     step(deadline, "coverage", "report", "-m")
     report = directory / "coverage.json"
-    step(deadline, "coverage", "json", "-o", str(report))
+    step(deadline, "coverage", "json", "--show-contexts", "-o", str(report))
     files = json.loads(report.read_text())["files"]
-    # Сложение проверяется в отдельном процессе. Одного импорта недостаточно.
+    # WP01-R04. Обычные платежи тоже покрывают сложение. Нужен след именно пробы.
     source = "euforia/quantities.py"
     lines = Path(source).read_text().splitlines()
     control, = (i for i, line in enumerate(lines, 1) if "self.value + other.value" in line)
-    if control not in files[source]["executed_lines"]:
+    if "child-sum" not in files[source]["contexts"].get(str(control), []):
         print("Нет покрытия сложения из дочернего процесса", file=sys.stderr)
         return 7
     return 124 if time.monotonic() >= deadline else 0

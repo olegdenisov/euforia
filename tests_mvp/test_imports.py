@@ -20,14 +20,18 @@ before = set(sys.modules)
 import euforia
 from euforia.application import Draft, confirm
 from euforia.identity import CampaignId, PlanKey, StartKey
-from euforia.simulation import _prepare, open_g1
+from euforia.simulation import _prepare_food, open_g1
 from euforia.quantities import Coins, Measures, PricePerMeasure
 
 assert Measures(4) * PricePerMeasure(3) == Coins(12)
 state = open_g1(StartKey(CampaignId(7)))
 view = state.summary()
 plan = confirm(state, view.crown, Draft(PlanKey(view.opening), view.crown, "Бор", 5))
-assert _prepare(state, view.crown, plan).time.cursor == 1
+candidate = _prepare_food(state, view.crown, plan)
+assert candidate.accepted.time.cursor == 1
+assert candidate.aid.stocks.ration == Measures(1)
+assert candidate.stocks.ration == Measures(0)
+assert candidate.information.fact.deficit == Measures(3)
 assert state.time.cursor == 0
 assert Path(euforia.__file__).resolve().parent == Path(sys.argv[1]) / 'euforia'
 for name in set(sys.modules) - before:
@@ -56,6 +60,10 @@ def test_child_sum() -> None:
     subprocess.run(
         [
             sys.executable, "-B", "-X", "utf8", "-c",
+            "import os\n"
+            "if os.environ.get('MVP_RESULT'):\n"
+            "    from coverage import Coverage\n"
+            "    Coverage.current().switch_context('child-sum')\n"
             "from euforia.quantities import Coins, Measures\n"
             "for unit in (Coins, Measures):\n"
             "    assert unit(1) + unit(1) == unit(2)\n"

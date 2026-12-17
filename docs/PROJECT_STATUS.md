@@ -1,6 +1,6 @@
 # Euforia · состояние проекта на Stage 15.1
 
-**Обязательные PF-01–06 завершены · идёт VS1-WP-02** · [отчёт Stage 13](migration/MIGRATION_REPORT.md) · [утверждённая основа](ARCHITECTURE_BASELINE.md) · [карта](DOCUMENTATION_INDEX.md).
+**Обязательные PF-01–06 завершены · идёт VS1-WP-03** · [отчёт Stage 13](migration/MIGRATION_REPORT.md) · [утверждённая основа](ARCHITECTURE_BASELINE.md) · [карта](DOCUMENTATION_INDEX.md).
 
 |Этап|Что завершено|Предел вывода|
 |---|---|---|
@@ -14,7 +14,7 @@
 |13|Architecture Baseline 1.0 утверждена. Подготовлены [план](migration/MIGRATION_PLAN.md) и [матрица переноса](migration/LEGACY_REUSE_MATRIX.md)|Принят путь Б. TRANSFER открыт на VS1/3/5|
 |14 · согласован|[План](implementation/IMPLEMENTATION_ROADMAP.md), MP и IW зафиксированы|[Отчёт](implementation/IMPLEMENTATION_ROADMAP_REPORT.md). Реализация и квалификация не начаты|
 |15.0 · завершён|[IR-01–IR-05](architecture/DEVELOPMENT_WORKFLOW.md#ir) зафиксированы, [PF-01](implementation/PREFLIGHT_CHECKLIST.md) пройден|[PF-02](implementation/PREFLIGHT_CHECKLIST.md#q14) Passed с исключением по шагу 11. [PF-03](implementation/PREFLIGHT_CHECKLIST.md#pf03) Passed · Independent Review. PF-04–06 приняты с условиями|
-|15.1 · текущий|Владелец принял [VS1-WP-01](implementation/VS1_TASKS.md#задачи-vs1) на `7c34659`|WP-02 (T03–T05) требует независимого ревью и приёмки|
+|15.1 · текущий|Владелец принял [VS1-WP-01](implementation/VS1_TASKS.md#задачи-vs1) на `7c34659` и WP-02 (T03–T05 Passed) на `5076288`|WP-03 (T06–T09) требует независимого ревью и приёмки. Удалённый CI не подтверждён|
 
 В репозитории есть [старый прототип](../AGENTS.md). Срезы нового MVP ещё предстоит реализовать. Приёмочных прогонов, квалификации носителя, измерений и наблюдений за игроками на текущем этапе нет.
 

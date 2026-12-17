@@ -11,6 +11,7 @@ from .g1 import (
     Crown,
     CrownSummary,
     Finance,
+    FoodRecord,
     Government,
     Market,
     Population,
@@ -19,6 +20,7 @@ from .g1 import (
     Timekeeping,
 )
 from .identity import StartKey
+from .operations import AidResult, consume_food, execute_aid
 from .quantities import Coins, Measures
 
 
@@ -109,3 +111,36 @@ def _prepare(state: State, actor: Crown, plan: AidPlan) -> _Candidate:
     if ceiling.source != terms.source or ceiling.amount != terms.limit:
         raise ValueError("Предел не соответствует условиям")
     return _Candidate(state, time, terms, ceiling)
+
+
+@dataclass(frozen=True, slots=True)
+class _AidCandidate:
+    accepted: _Candidate
+    aid: AidResult
+
+
+def _prepare_aid(state: State, actor: Crown, plan: AidPlan) -> _AidCandidate:
+    accepted = _prepare(state, actor, plan)
+    aid = execute_aid(
+        state.campaign, accepted.time.decisions[-1], accepted.conditions,
+        accepted.ceiling, state.finance, state.stocks, state.market, state.population,
+    )
+    return _AidCandidate(accepted, aid)
+
+
+@dataclass(frozen=True, slots=True)
+class _FoodCandidate:
+    accepted: _Candidate
+    aid: AidResult
+    stocks: Stocks
+    information: FoodRecord
+
+
+def _prepare_food(state: State, actor: Crown, plan: AidPlan) -> _FoodCandidate:
+    candidate = _prepare_aid(state, actor, plan)
+    accepted = candidate.accepted
+    stocks, information = consume_food(
+        accepted.conditions.source, accepted.time.year, state.campaign.townspeople,
+        state.population, state.information, candidate.aid,
+    )
+    return _FoodCandidate(accepted, candidate.aid, stocks, information)

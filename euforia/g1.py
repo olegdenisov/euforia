@@ -1,7 +1,7 @@
 """Секции владельцев для локальной сцены Бора без производства и сбора."""
 
 from copy import deepcopy
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from .identity import (
     AccountId,
@@ -180,20 +180,110 @@ class Account:
 
 
 @dataclass(frozen=True, slots=True)
+class GrainSale:
+    """Р. Одна мера в паёк по решению о местной помощи."""
+
+    source: Position
+    number: int
+    province: str
+    seller: HouseholdId
+    recipient: HouseholdId
+    payer: AccountId
+    payee: AccountId
+    price: PricePerMeasure
+    cost: Coins = field(init=False)
+
+    def __post_init__(self) -> None:
+        if type(self.number) is not int or type(self.price) is not PricePerMeasure:
+            raise TypeError("Нужны целый номер выдачи и цена за меру")
+        if self.number < 1:
+            raise ValueError("Нумерация выдач начинается с единицы")
+        object.__setattr__(self, "cost", Measures(1) * self.price)
+
+
+@dataclass(frozen=True, slots=True)
 class Finance:
     """Д. Казна и две местные кассы."""
 
     treasury: Account
     commune: Account
     artel: Account
+    reservation: SpendingLimit | None = None
+    payments: tuple[GrainSale, ...] = ()
+    released: Coins | None = None
 
     def check_budget(self, limit: Coins) -> Coins:
+        if type(limit) is not Coins:
+            raise TypeError("Лимит задаётся в монетах")
         if limit.value > self.treasury.balance.value:
             raise ValueError("Лимит превышает начальную казну")
         return limit
 
     def authorize(self, source: Position, limit: Coins) -> SpendingLimit:
         return SpendingLimit(source, limit)
+
+    def reserve(self, terms: AidConditions, ceiling: SpendingLimit) -> Finance:
+        """F.01. Весь предел внутри казны, единственный плательщик — казна."""
+        if self.reservation is not None or self.payments or self.released is not None:
+            raise ValueError("Повторное резервирование помощи")
+        if ceiling.source != terms.source or ceiling.amount != terms.limit:
+            raise ValueError("Резерв расходится с решением")
+        self.check_budget(ceiling.amount)
+        if len({self.treasury.id, self.commune.id, self.artel.id}) != 3:
+            raise ValueError("Совпали счета участников")
+        return replace(self, reservation=ceiling)
+
+    @property
+    def spent(self) -> Coins:
+        return Coins(sum(sale.cost.value for sale in self.payments))
+
+    @property
+    def reserved(self) -> Coins:
+        if self.reservation is None or self.released is not None:
+            return Coins(0)
+        return self.reservation.amount - self.spent
+
+    @property
+    def commune_available_in_f(self) -> Coins:
+        return self.commune.balance - self.spent
+
+    def request(self, need: Measures, price: PricePerMeasure) -> Measures:
+        """Д. Непокрытая еда в пределах оставшегося резерва."""
+        return Measures(min(need.value, self.reserved.value // price.value))
+
+    def pay(self, sale: GrainSale) -> Finance:
+        if self.reservation is None or self.released is not None:
+            raise ValueError("Нет открытого резерва")
+        if sale.source != self.reservation.source or sale.number != len(self.payments) + 1:
+            raise ValueError("Чужое основание или нарушен порядок платежей")
+        if sale.payer != self.treasury.id or sale.payee != self.commune.id:
+            raise ValueError("Платить можно только из казны общине")
+        cost = sale.cost
+        if cost.value > self.reserved.value:
+            raise ValueError("Платёж сверх остатка лимита")
+        return replace(
+            self,
+            treasury=Account(self.treasury.id, self.treasury.balance - cost),
+            commune=Account(self.commune.id, self.commune.balance + cost),
+            payments=(*self.payments, sale),
+        )
+
+    def release(self) -> Finance:
+        """F.02. Деньги оставались в казне, обратного перевода нет."""
+        if self.reservation is None or self.released is not None:
+            raise ValueError("Нет открытого резерва")
+        return replace(self, released=self.reserved)
+
+
+@dataclass(frozen=True, slots=True)
+class RationUse:
+    """З. Одно списание пайка на питание посадских, включая нулевое."""
+
+    source: Position
+    year: int
+    group: GroupId
+    household: HouseholdId
+    quantity: Measures
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,6 +294,37 @@ class Stocks:
     free: Measures
     recipient: HouseholdId
     ration: Measures
+    deliveries: tuple[GrainSale, ...] = ()
+    use: RationUse | None = None
+
+    def deliver(self, sale: GrainSale) -> Stocks:
+        """З. Только свободная мера, сразу в защищённый паёк."""
+        if self.use is not None:
+            raise ValueError("Паёк уже списан")
+        if (
+            sale.seller != self.seller or sale.recipient != self.recipient
+            or self.seller == self.recipient
+        ):
+            raise ValueError("Неверные стороны выдачи")
+        if sale.number != len(self.deliveries) + 1:
+            raise ValueError("Нарушена очередь выдач")
+        if self.deliveries and sale.source != self.deliveries[0].source:
+            raise ValueError("Сменилось основание выдачи")
+        return replace(
+            self, free=self.free - Measures(1), ration=self.ration + Measures(1),
+            deliveries=(*self.deliveries, sale),
+        )
+
+    def consume(self, source: Position, year: int, people: Community) -> Stocks:
+        if self.use is not None:
+            raise ValueError("Повторное списание пайка")
+        if (
+            self.recipient != people.household or self.ration != Measures(len(self.deliveries))
+            or any(s.source != source or s.recipient != self.recipient for s in self.deliveries)
+        ):
+            raise ValueError("Паёк не соответствует доставке")
+        use = RationUse(source, year, people.group, self.recipient, self.ration)
+        return replace(self, ration=self.ration - use.quantity, use=use)
 
 
 @dataclass(frozen=True, slots=True)
@@ -213,6 +334,55 @@ class Market:
     seller: HouseholdId
     offered: Measures
     price: PricePerMeasure
+    sales: tuple[GrainSale, ...] = ()
+    closed: bool = False
+
+    @property
+    def remaining(self) -> Measures:
+        """После F.02 это непроданное, доступность продажи прекращается."""
+        return self.offered - Measures(len(self.sales))
+
+    def check_offer(self, stocks: Stocks) -> None:
+        if self.closed:
+            raise ValueError("Предложение уже закрыто")
+        if (
+            self.seller != stocks.seller or self.seller == stocks.recipient
+            or self.remaining != stocks.free or self.sales != stocks.deliveries
+        ):
+            raise ValueError("Предложение не соответствует свободному зерну")
+
+    def quote(self, terms: AidConditions, scene: Campaign) -> GrainSale:
+        """Р. Основание следующей меры у единственного продавца G1."""
+        return GrainSale(
+            terms.source, len(self.sales) + 1, terms.province, self.seller,
+            scene.townspeople.household, scene.treasury, scene.farmers.account, self.price,
+        )
+
+    def sell(self, sale: GrainSale, stocks: Stocks) -> Market:
+        self.check_offer(stocks)
+        if (
+            self.remaining.value == 0 or sale.seller != self.seller
+            or sale.recipient != stocks.recipient or sale.price != self.price
+            or sale.number != len(self.sales) + 1
+            or (self.sales and sale.source != self.sales[0].source)
+        ):
+            raise ValueError("Нет такой продажи")
+        return replace(self, sales=(*self.sales, sale))
+
+    def close(self, stocks: Stocks) -> Market:
+        self.check_offer(stocks)
+        return replace(self, closed=True)
+
+
+@dataclass(frozen=True, slots=True)
+class FoodFact:
+    """Н. Измерение G.03 по фактическому расходу З."""
+
+    source: Position
+    year: int
+    group: GroupId
+    consumed: Measures
+    deficit: Measures
 
 
 @dataclass(frozen=True, slots=True)
@@ -221,6 +391,11 @@ class Population:
 
     group: GroupId
     need: Measures
+
+    def measure(self, source: Position, year: int, use: RationUse) -> FoodFact:
+        if use.group != self.group or use.source != source or use.year != year:
+            raise ValueError("Чужое основание потребления")
+        return FoodFact(source, year, self.group, use.quantity, self.need - use.quantity)
 
 
 @dataclass(frozen=True, slots=True)
@@ -234,3 +409,17 @@ class CrownSummary:
     treasury: Coins
     price: PricePerMeasure
     initial_need: Measures
+
+    def record(self, delivered: Measures, spent: Coins, fact: FoodFact) -> FoodRecord:
+        """И. Сохранить условие A.04 и отдельный факт G.03 внутри кандидата."""
+        if self.opening != fact.source.opening or self.year != fact.year:
+            raise ValueError("Чужое открытие или год измерения")
+        return FoodRecord(self, delivered, spent, fact)
+
+
+@dataclass(frozen=True, slots=True)
+class FoodRecord:
+    before: CrownSummary
+    delivered: Measures
+    spent: Coins
+    fact: FoodFact
