@@ -120,7 +120,8 @@ def test_order_and_reads(monkeypatch: pytest.MonkeyPatch) -> None:
         "register", "bind", "authorize",
     ]
     assert reads == [
-        "government", "government", "time", "campaign", "finance", "treasury",
+        "government", "time", "campaign", "government", "finance",
+        "reservation", "payments", "released", "treasury", "treasury",
         "government", "time", "government", "finance",
     ]
 

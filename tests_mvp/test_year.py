@@ -272,3 +272,154 @@ def test_incomplete_year(monkeypatch: pytest.MonkeyPatch) -> None:
             with pytest.raises(ValueError, match="Неполная граница"):
                 _prepare_year(base, plan.author, plan)
         assert base == open_g1(START)
+
+
+def reject_result(
+    monkeypatch: pytest.MonkeyPatch, owner: Any, method: str, wrong: Any,
+) -> None:
+    base = open_g1(START)
+    plan = choice(base)
+    original = getattr(owner, method)
+
+    def substitute(*args: Any, **kwargs: Any) -> Any:
+        original(*args, **kwargs)
+        return wrong
+
+    with monkeypatch.context() as fault:
+        fault.setattr(owner, method, substitute)
+        with pytest.raises(ValueError):
+            _prepare_year(base, plan.author, plan)
+    assert base == open_g1(START) and base.time.cursor == 0
+    assert _prepare_year(base, plan.author, plan) == _prepare_year(open_g1(START), plan.author, plan)
+
+
+@pytest.mark.parametrize("limit,other", [(5, 4), (5, 3), (0, 2), (6, 8)])
+def test_decision_substitution(monkeypatch: pytest.MonkeyPatch, limit: int, other: int) -> None:
+    base = open_g1(START)
+    plan = choice(base, limit)
+    prepare = simulation._prepare_food
+    substitute = prepare(base, plan.author, choice(base, other))
+    expected = _prepare_year(open_g1(START), plan.author, plan)
+
+    def cross(*args: Any, **kwargs: Any) -> simulation._FoodCandidate:
+        real = prepare(*args, **kwargs)
+        assert real.accepted.time.decisions[-1].request == plan
+        assert real.stocks == substitute.stocks and real.information == substitute.information
+        assert real.aid.market == substitute.aid.market
+        assert real.aid.finance.treasury == substitute.aid.finance.treasury
+        assert real.aid.finance.commune == substitute.aid.finance.commune
+        return replace(
+            real, accepted=substitute.accepted,
+            aid=replace(real.aid, finance=substitute.aid.finance),
+        )
+
+    with monkeypatch.context() as fault:
+        fault.setattr(simulation, "_prepare_food", cross)
+        with pytest.raises(ValueError, match="пакет"):
+            _prepare_year(base, plan.author, plan)
+    assert base == open_g1(START) and base.time.cursor == 0
+    assert _prepare_year(base, plan.author, plan) == expected
+
+
+def test_decision_fields(monkeypatch: pytest.MonkeyPatch) -> None:
+    base = open_g1(START)
+    plan = choice(base)
+    food = simulation._prepare_food(base, plan.author, plan)
+    time = food.accepted.time
+    decision, = time.decisions
+    actor = plan.author
+    for change in (
+        replace(plan, key=PlanKey(replace(time.opening, origin=b"other"))),
+        replace(plan, author=replace(actor, ruler=replace(actor.ruler, revision=2))),
+        replace(plan, author=replace(actor, mandate=replace(actor.mandate, revision=2))),
+        replace(plan, province="Пойма"),
+        replace(plan, limit=Coins(4)),
+    ):
+        altered = replace(time, decisions=(replace(decision, request=change),))
+        wrong = replace(food, accepted=replace(food.accepted, time=altered))
+        reject_result(monkeypatch, simulation, "_prepare_food", wrong)
+    moved = replace(decision, position=Position(time.opening, 2))
+    altered = replace(time, decisions=(moved,))
+    wrong = replace(food, accepted=replace(food.accepted, time=altered))
+    reject_result(monkeypatch, simulation, "_prepare_food", wrong)
+
+
+def test_food_dates(monkeypatch: pytest.MonkeyPatch) -> None:
+    base = open_g1(START)
+    plan = choice(base)
+    food = simulation._prepare_food(base, plan.author, plan)
+    record, stocks = food.information, food.stocks
+    assert stocks.use is not None
+    invalid: Any
+    for invalid in (True, 1.0, 0, -1, 2):
+        bad_stocks = replace(stocks, use=replace(stocks.use, year=invalid))
+        bad_fact = replace(record, fact=replace(record.fact, year=invalid))
+        bad_before = replace(record, before=replace(record.before, year=invalid))
+        for wrong in (
+            replace(food, stocks=bad_stocks),
+            replace(food, information=bad_fact),
+            replace(food, information=bad_before),
+            replace(food, stocks=bad_stocks, information=bad_fact),
+            replace(food, accepted=replace(food.accepted, time=replace(food.accepted.time, year=invalid))),
+        ):
+            reject_result(monkeypatch, simulation, "_prepare_food", wrong)
+
+
+def test_calendar_types(monkeypatch: pytest.MonkeyPatch) -> None:
+    base = open_g1(START)
+    plan = choice(base)
+    result = _prepare_year(base, plan.author, plan)
+    outcome, state = result.continuation, result.state
+    time, view = state.time, state.information
+    report = view.report
+    assert report is not None and state.stocks.use is not None
+    floating: Any = 2.0
+    bad_time = replace(time, year=floating)
+    bad_count = replace(time, closed_years=True)
+    bad_view = replace(view, year=floating)
+    bad_fact = replace(outcome.fact, year=True)
+    bad_report = replace(report, food=replace(report.food, fact=bad_fact))
+    bad_outcome = replace(outcome, year=True, fact=bad_fact)
+    bad_stocks = replace(state.stocks, use=replace(state.stocks.use, year=True))
+    for name, value in (
+        ("continue_g1", replace(outcome, year=True)),
+        ("continue_g1", replace(outcome, fact=bad_fact)),
+        ("summarize", bad_report),
+        ("next_opening", (floating, time.opening)),
+        ("deliver", bad_view),
+        ("deliver", replace(view, report=bad_report)),
+        ("finish", bad_view),
+        ("close_year", bad_time),
+        ("close_year", bad_count),
+    ):
+        reject_result(monkeypatch, END[name], name, value)
+
+    for wrong in (
+        replace(result, state=replace(state, time=bad_time)),
+        replace(result, state=replace(state, time=bad_count)),
+        replace(result, state=replace(state, information=bad_view)),
+        replace(result, state=replace(state, stocks=bad_stocks)),
+        replace(result, continuation=replace(outcome, year=True)),
+        replace(result, continuation=replace(outcome, fact=bad_fact)),
+        replace(result, state=replace(state, information=replace(view, report=bad_report))),
+        replace(result, continuation=bad_outcome, state=replace(
+            state, time=replace(bad_time, closed_years=True), stocks=bad_stocks,
+            information=replace(bad_view, report=bad_report),
+        )),
+    ):
+        reject_result(monkeypatch, simulation, "_YearCandidate", wrong)
+
+
+def test_start_counters() -> None:
+    base = open_g1(START)
+    plan = choice(base)
+    invalid: Any
+    for invalid in (True, 1.0, -1, 0):
+        with pytest.raises(ValueError):
+            Position(base.time.opening, invalid)
+        with pytest.raises(ValueError):
+            _prepare_year(replace(base, time=replace(base.time, year=invalid)), plan.author, plan)
+    for invalid in (False, 0.0, -1):
+        with pytest.raises(ValueError):
+            _prepare_year(replace(base, time=replace(base.time, closed_years=invalid)), plan.author, plan)
+    assert base == open_g1(START) and base.time.cursor == 0

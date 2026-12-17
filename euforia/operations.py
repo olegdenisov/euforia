@@ -16,6 +16,7 @@ from .g1 import (
     Position,
     SpendingLimit,
     Stocks,
+    first_year,
 )
 from .quantities import Coins, Measures
 from .scheduler import G1Order
@@ -151,7 +152,7 @@ def consume_food(
     after = stocks.consume(source, year, people)
     use = after.use
     if (
-        use is None or use.household != people.household
+        use is None or use.household != people.household or not first_year(year, use.year)
         or after.recipient != stocks.recipient or after.seller != stocks.seller
         or after.free != stocks.free or after.deliveries != stocks.deliveries
         or after.ration != Measures(0) or use.quantity != stocks.ration
@@ -159,13 +160,13 @@ def consume_food(
         raise ValueError("Нет подтверждения однократного списания")
     fact = population.measure(source, year, use)
     if (
-        fact.source != source or fact.year != year or fact.group != population.group
+        fact.source != source or not first_year(fact.year) or fact.group != population.group
         or fact.consumed != use.quantity or fact.consumed + fact.deficit != population.need
     ):
         raise ValueError("Измерение расходится с потреблением")
     record = before.record(stocks.ration, aid.finance.spent, fact)
     if (
-        record.before != before or record.fact != fact
+        record.before != before or record.fact != fact or not record.dated()
         or record.delivered != stocks.ration or record.spent != aid.finance.spent
     ):
         raise ValueError("Искажены сведения о помощи")

@@ -18,6 +18,11 @@ from .identity import (
 from .quantities import Coins, Measures, PricePerMeasure
 
 
+def first_year(*dates: int) -> bool:
+    """В VS1 все факты закрываемого года относятся к первому открытию."""
+    return all(type(date) is int and date == 1 for date in dates)
+
+
 @dataclass(frozen=True, slots=True)
 class Community:
     group: GroupId
@@ -72,7 +77,7 @@ class Campaign:
 
     def continue_g1(self, year: int, fact: FoodFact, treasury: Coins) -> Continuation:
         """К, H.03. В G1 после первого года выбор остаётся и при пустой казне."""
-        if year != 1 or fact.year != year or fact.group != self.townspeople.group:
+        if not first_year(year, fact.year) or fact.group != self.townspeople.group:
             raise ValueError("Нет основания для продолжения G1")
         return Continuation(year, fact, treasury)
 
@@ -91,6 +96,10 @@ class AidPlan:
 class Position:
     opening: Opening
     number: int
+
+    def __post_init__(self) -> None:
+        if type(self.number) is not int or self.number < 1:
+            raise ValueError("Нужен целый номер позиции от единицы")
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,6 +121,12 @@ class Timekeeping:
     def cursor(self) -> int:
         return len(self.decisions)
 
+    def at_year(self, year: int) -> bool:
+        return (
+            type(self.year) is int and self.year == year
+            and type(self.closed_years) is int and self.closed_years == year - 1
+        )
+
     @classmethod
     def begin(cls, start: StartKey) -> Timekeeping:
         return cls(Opening(start.root, b"VS1/G1/1/A1"))
@@ -128,7 +143,7 @@ class Timekeeping:
     def next_opening(self, outcome: Continuation, report: YearReport) -> tuple[int, Opening]:
         """Вр, A.01. Открытие только по разрешённому продолжению H.04."""
         if (
-            self.closed_years != 0 or self.year != outcome.year
+            not self.at_year(1) or not first_year(outcome.year, outcome.fact.year)
             or not self.decisions or self.decisions[-1].position != outcome.fact.source
             or self.opening != outcome.fact.source.opening
             or report.food.fact != outcome.fact or report.treasury != outcome.treasury
@@ -141,8 +156,9 @@ class Timekeeping:
     def close_year(self, opening: Opening, delivered: CrownSummary) -> Timekeeping:
         """Вр, H.06. Завершить переход после доставки следующего A."""
         if (
-            self.closed_years != 0 or self.year != 1 or not self.decisions
-            or delivered.opening != opening or delivered.year != self.year + 1
+            not self.at_year(1) or not self.decisions
+            or delivered.opening != opening or type(delivered.year) is not int
+            or delivered.year != self.year + 1
             or delivered.report is None
             or delivered.report.food.fact.source != self.decisions[-1].position
         ):
@@ -424,7 +440,7 @@ class Population:
     need: Measures
 
     def measure(self, source: Position, year: int, use: RationUse) -> FoodFact:
-        if use.group != self.group or use.source != source or use.year != year:
+        if use.group != self.group or use.source != source or not first_year(year, use.year):
             raise ValueError("Чужое основание потребления")
         return FoodFact(source, year, self.group, use.quantity, self.need - use.quantity)
 
@@ -442,6 +458,13 @@ class CrownSummary:
     initial_need: Measures
     report: YearReport | None = None
 
+    def dated(self) -> bool:
+        """На A2 доставка новая, оба основания сводки относятся к A1."""
+        return (
+            type(self.year) is int and self.year == 2
+            and self.report is not None and self.report.food.dated()
+        )
+
     @property
     def affordable(self) -> Measures:
         """Предел по деньгам при наличии предложения и нужды."""
@@ -449,7 +472,7 @@ class CrownSummary:
 
     def record(self, delivered: Measures, spent: Coins, fact: FoodFact) -> FoodRecord:
         """И. Сохранить условие A.04 и отдельный факт G.03 внутри кандидата."""
-        if self.opening != fact.source.opening or self.year != fact.year:
+        if self.opening != fact.source.opening or not first_year(self.year, fact.year):
             raise ValueError("Чужое открытие или год измерения")
         return FoodRecord(self, delivered, spent, fact)
 
@@ -460,6 +483,9 @@ class FoodRecord:
     delivered: Measures
     spent: Coins
     fact: FoodFact
+
+    def dated(self) -> bool:
+        return first_year(self.before.year, self.fact.year)
 
     def summarize(
         self, terms: AidConditions, outcome: Continuation, seller: GroupId, reason: str,
@@ -504,6 +530,7 @@ class YearReport:
             delivery.report != self or delivery.treasury != self.treasury
             or delivery.crown != before.crown or delivery.province != before.province
             or delivery.price != before.price or delivery.initial_need != before.initial_need
+            or type(delivery.year) is not int or not self.food.dated()
             or delivery.year != before.year + 1 or delivery.opening == before.opening
         ):
             raise ValueError("Нарушена доставка следующего открытия")
