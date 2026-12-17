@@ -121,7 +121,7 @@ def test_order_and_reads(monkeypatch: pytest.MonkeyPatch) -> None:
     ]
     assert reads == [
         "government", "government", "time", "campaign", "finance", "treasury",
-        "government", "time", "time", "time", "government", "finance",
+        "government", "time", "government", "finance",
     ]
 
 
@@ -171,3 +171,30 @@ def test_corrupt_candidate(monkeypatch: pytest.MonkeyPatch) -> None:
         with pytest.raises(ValueError, match="Предел"):
             _prepare(state, actor, plan)
     assert state == open_g1(START)
+
+
+def test_decision_prefix(monkeypatch: pytest.MonkeyPatch) -> None:
+    # WP02-R06. Несколько старых решений отличают весь префикс от последнего.
+    base = open_g1(START)
+    actor = base.government.crown
+    plan = AidPlan(PlanKey(base.time.opening), actor, "Бор", Coins(5))
+    clock = base.time
+    for origin in (b"previous", b"second"):
+        opening = replace(clock.opening, origin=origin)
+        clock = replace(clock, opening=opening).register(replace(plan, key=PlanKey(opening)))
+    state = replace(base, time=replace(base.time, decisions=clock.decisions))
+    normal = _prepare(state, actor, plan).time
+    assert normal.decisions[:-1] == clock.decisions
+    first, second, last = normal.decisions
+    changed = replace(first, request=replace(first.request, limit=Coins(6)))
+    wrong = replace(normal, decisions=(changed, second, last))
+
+    def forbidden(*args: object) -> None:
+        pytest.fail("После подмены префикса дошли до B.04")
+
+    monkeypatch.setattr(Timekeeping, "register", lambda self, request: wrong)
+    monkeypatch.setattr(Government, "bind", forbidden)
+    with pytest.raises(ValueError, match="префикс"):
+        _prepare(state, actor, plan)
+    assert state.time.decisions == clock.decisions
+    assert first.request.limit == Coins(5)

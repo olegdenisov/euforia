@@ -18,6 +18,7 @@ from .g1 import (
     Stocks,
 )
 from .quantities import Coins, Measures
+from .scheduler import G1Order
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +32,7 @@ class AidResult:
 def execute_aid(
     scene: Campaign, decision: Decision, terms: AidConditions, ceiling: SpendingLimit,
     finance: Finance, stocks: Stocks, market: Market, population: Population,
+    *, order: G1Order | None = None,
 ) -> AidResult:
     """F.01 и F.02. Только согласованные стороны доступны следующей выдаче."""
     plan = decision.request
@@ -92,6 +94,8 @@ def execute_aid(
         _check_sale(sale, market, sold, funds, paid, stocks, delivered)
         market, funds, stocks = sold, paid, delivered
 
+    if order is not None:
+        order.enter("F.02")
     released = funds.release()
     closed = market.close(stocks)
     if (

@@ -20,7 +20,7 @@ before = set(sys.modules)
 import euforia
 from euforia.application import Draft, confirm
 from euforia.identity import CampaignId, PlanKey, StartKey
-from euforia.simulation import _prepare_food, open_g1
+from euforia.simulation import _prepare_food, _prepare_year, open_g1
 from euforia.quantities import Coins, Measures, PricePerMeasure
 
 assert Measures(4) * PricePerMeasure(3) == Coins(12)
@@ -32,6 +32,9 @@ assert candidate.accepted.time.cursor == 1
 assert candidate.aid.stocks.ration == Measures(1)
 assert candidate.stocks.ration == Measures(0)
 assert candidate.information.fact.deficit == Measures(3)
+result = _prepare_year(state, view.crown, plan).state
+assert (result.time.year, result.time.closed_years, result.time.cursor) == (2, 1, 1)
+assert result.summary().affordable == Measures(3)
 assert state.time.cursor == 0
 assert Path(euforia.__file__).resolve().parent == Path(sys.argv[1]) / 'euforia'
 for name in set(sys.modules) - before:

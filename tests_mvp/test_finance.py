@@ -42,6 +42,23 @@ def test_reserve_pay_release() -> None:
     assert funds == reserved(5)[0]
 
 
+def test_request_quantity() -> None:
+    funds, sale = reserved(12)
+    assert funds.request(Measures(2), sale.price) == Measures(2)
+    for paid, expected in enumerate((4, 3, 2, 1, 0)):
+        assert funds.request(Measures(4 - paid), sale.price) == Measures(expected)
+        if paid < 4:
+            funds = funds.pay(replace(sale, number=paid + 1))
+
+    funds, sale = reserved(8)
+    assert funds.request(Measures(1), sale.price) == Measures(1)
+    assert funds.request(Measures(4), sale.price) == Measures(2)
+    funds = funds.pay(sale)
+    assert funds.request(Measures(4), sale.price) == Measures(1)
+    funds = funds.pay(replace(sale, number=2))
+    assert funds.request(Measures(4), sale.price) == Measures(0)
+
+
 def test_payment_boundaries() -> None:
     funds, sale = reserved(0)
     assert funds.release().released == Coins(0)

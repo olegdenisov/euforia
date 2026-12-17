@@ -13,6 +13,7 @@ from .identity import (
     Reference,
     RulerId,
     StartKey,
+    Version,
 )
 from .quantities import Coins, Measures, PricePerMeasure
 
@@ -69,6 +70,12 @@ class Campaign:
             price=PricePerMeasure(3),
         )
 
+    def continue_g1(self, year: int, fact: FoodFact, treasury: Coins) -> Continuation:
+        """К, H.03. В G1 после первого года выбор остаётся и при пустой казне."""
+        if year != 1 or fact.year != year or fact.group != self.townspeople.group:
+            raise ValueError("Нет основания для продолжения G1")
+        return Continuation(year, fact, treasury)
+
 
 @dataclass(frozen=True, slots=True)
 class AidPlan:
@@ -117,6 +124,30 @@ class Timekeeping:
         position = Position(self.opening, self.cursor + 1)
         decision = Decision(position, deepcopy(plan))
         return replace(self, decisions=(*self.decisions, decision))
+
+    def next_opening(self, outcome: Continuation, report: YearReport) -> tuple[int, Opening]:
+        """Вр, A.01. Открытие только по разрешённому продолжению H.04."""
+        if (
+            self.closed_years != 0 or self.year != outcome.year
+            or not self.decisions or self.decisions[-1].position != outcome.fact.source
+            or self.opening != outcome.fact.source.opening
+            or report.food.fact != outcome.fact or report.treasury != outcome.treasury
+        ):
+            raise ValueError("Нет согласованного продолжения для открытия")
+        version = self.opening.version
+        opening = Opening(Version(version.branch, version.number + 1), b"VS1/G1/1/A2")
+        return self.year + 1, opening
+
+    def close_year(self, opening: Opening, delivered: CrownSummary) -> Timekeeping:
+        """Вр, H.06. Завершить переход после доставки следующего A."""
+        if (
+            self.closed_years != 0 or self.year != 1 or not self.decisions
+            or delivered.opening != opening or delivered.year != self.year + 1
+            or delivered.report is None
+            or delivered.report.food.fact.source != self.decisions[-1].position
+        ):
+            raise ValueError("Нельзя закрыть год")
+        return Timekeeping(opening, self.year + 1, self.closed_years + 1, self.decisions)
 
 
 @dataclass(frozen=True, slots=True)
@@ -400,7 +431,7 @@ class Population:
 
 @dataclass(frozen=True, slots=True)
 class CrownSummary:
-    """И. Доставка A.04. Нужда задана при старте, без измерения E или G."""
+    """И. Доставка A.04. Исходная нужда G1 отделена от итога прошлого года."""
 
     opening: Opening
     year: int
@@ -409,6 +440,12 @@ class CrownSummary:
     treasury: Coins
     price: PricePerMeasure
     initial_need: Measures
+    report: YearReport | None = None
+
+    @property
+    def affordable(self) -> Measures:
+        """Предел по деньгам при наличии предложения и нужды."""
+        return Measures(self.treasury.value // self.price.value)
 
     def record(self, delivered: Measures, spent: Coins, fact: FoodFact) -> FoodRecord:
         """И. Сохранить условие A.04 и отдельный факт G.03 внутри кандидата."""
@@ -423,3 +460,51 @@ class FoodRecord:
     delivered: Measures
     spent: Coins
     fact: FoodFact
+
+    def summarize(
+        self, terms: AidConditions, outcome: Continuation, seller: GroupId, reason: str,
+    ) -> YearReport:
+        """И, H.04. Только завершённые факты года и условие до помощи."""
+        if terms.source != self.fact.source or self.fact != outcome.fact or not reason:
+            raise ValueError("Не согласованы основания сводки")
+        return YearReport(self, terms.limit, seller, outcome.treasury, reason)
+
+
+@dataclass(frozen=True, slots=True)
+class Continuation:
+    """К. Основание продолжения локальной сцены."""
+
+    year: int
+    fact: FoodFact
+    treasury: Coins
+
+
+@dataclass(frozen=True, slots=True)
+class YearReport:
+    food: FoodRecord
+    limit: Coins
+    seller: GroupId
+    treasury: Coins
+    stop_reason: str
+
+    def deliver(
+        self, year: int, opening: Opening, crown: Crown, price: PricePerMeasure,
+    ) -> CrownSummary:
+        """И, A.04. В VS1 цена постоянна, исходная нужда задана К."""
+        before = self.food.before
+        return CrownSummary(
+            opening, year, crown, before.province,
+            self.treasury, price, before.initial_need, self,
+        )
+
+    def finish(self, delivery: CrownSummary) -> CrownSummary:
+        """И, H.06. Сверить доставку с датированными основаниями."""
+        before = self.food.before
+        if (
+            delivery.report != self or delivery.treasury != self.treasury
+            or delivery.crown != before.crown or delivery.province != before.province
+            or delivery.price != before.price or delivery.initial_need != before.initial_need
+            or delivery.year != before.year + 1 or delivery.opening == before.opening
+        ):
+            raise ValueError("Нарушена доставка следующего открытия")
+        return delivery

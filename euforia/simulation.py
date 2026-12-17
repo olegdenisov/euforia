@@ -1,4 +1,4 @@
-"""Подготовка границы A локального профиля VS1."""
+"""Приватная подготовка A1 и перехода A1 → A2 локального профиля VS1."""
 
 from copy import deepcopy
 from dataclasses import dataclass
@@ -8,20 +8,25 @@ from .g1 import (
     AidConditions,
     AidPlan,
     Campaign,
+    Continuation,
     Crown,
     CrownSummary,
+    Decision,
     Finance,
     FoodRecord,
     Government,
     Market,
     Population,
+    Position,
     SpendingLimit,
     Stocks,
     Timekeeping,
+    YearReport,
 )
-from .identity import StartKey
+from .identity import Opening, StartKey, Version
 from .operations import AidResult, consume_food, execute_aid
 from .quantities import Coins, Measures
+from .scheduler import G1Order
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,26 +90,38 @@ class _Candidate:
     ceiling: SpendingLimit
 
 
-def _prepare(state: State, actor: Crown, plan: AidPlan) -> _Candidate:
+def _prepare(
+    state: State, actor: Crown, plan: AidPlan, *, order: G1Order | None = None,
+) -> _Candidate:
     # B.01. Принимается исходное решение целиком, до появления условий.
+    if order is not None:
+        order.enter("B.01")
     approved = admit(state, actor, plan)
-    time = state.time.register(approved)
-    if time.cursor != state.time.cursor + 1:
+    previous = state.time
+    time = previous.register(approved)
+    if time.cursor != previous.cursor + 1:
         raise ValueError("Требуется ровно одна регистрация решения")
+    if time.decisions[:-1] != previous.decisions:
+        raise ValueError("Нарушен префикс решений")
     decision = time.decisions[-1]
     if (
-        decision.position.number != time.cursor
-        or decision.position.opening != state.time.opening
+        type(time.year) is not int or type(time.closed_years) is not int
+        or time.opening != previous.opening or time.year != previous.year
+        or time.closed_years != previous.closed_years
+        or type(decision.position.number) is not int or decision.position.number != time.cursor
+        or decision.position.opening != previous.opening
         or decision.request != plan
     ):
         raise ValueError("Нарушена регистрация исходного решения")
 
     # B.04 следует непосредственно за B.01 в VS1.
+    if order is not None:
+        order.enter("B.04")
     terms = state.government.bind(decision)
     if (
         terms.source != decision.position
-        or terms.province != plan.province
-        or terms.limit != plan.limit
+        or terms.province != decision.request.province
+        or terms.limit != decision.request.limit
     ):
         raise ValueError("Условия не соответствуют решению")
     ceiling = state.finance.authorize(terms.source, terms.limit)
@@ -119,11 +136,17 @@ class _AidCandidate:
     aid: AidResult
 
 
-def _prepare_aid(state: State, actor: Crown, plan: AidPlan) -> _AidCandidate:
-    accepted = _prepare(state, actor, plan)
+def _prepare_aid(
+    state: State, actor: Crown, plan: AidPlan, *, order: G1Order | None = None,
+) -> _AidCandidate:
+    accepted = _prepare(state, actor, plan, order=order)
+    if order is not None:
+        order.enter("F.01")
+        _check_start(state)
     aid = execute_aid(
         state.campaign, accepted.time.decisions[-1], accepted.conditions,
         accepted.ceiling, state.finance, state.stocks, state.market, state.population,
+        order=order,
     )
     return _AidCandidate(accepted, aid)
 
@@ -136,11 +159,174 @@ class _FoodCandidate:
     information: FoodRecord
 
 
-def _prepare_food(state: State, actor: Crown, plan: AidPlan) -> _FoodCandidate:
-    candidate = _prepare_aid(state, actor, plan)
+def _prepare_food(
+    state: State, actor: Crown, plan: AidPlan, *, order: G1Order | None = None,
+) -> _FoodCandidate:
+    candidate = _prepare_aid(state, actor, plan, order=order)
     accepted = candidate.accepted
+    if order is not None:
+        order.enter("G.03")
     stocks, information = consume_food(
         accepted.conditions.source, accepted.time.year, state.campaign.townspeople,
         state.population, state.information, candidate.aid,
     )
     return _FoodCandidate(accepted, candidate.aid, stocks, information)
+
+
+def _check_start(state: State) -> None:
+    """Сверка основания G1 до первого расхода, без повторного открытия."""
+    time, scene = state.time, state.campaign
+    start = StartKey(time.opening.version.branch.campaign)
+    if (
+        type(time.year) is not int or type(time.closed_years) is not int
+        or time != Timekeeping(Opening(start.root, b"VS1/G1/1/A1"))
+        or state.information.opening != time.opening or state.information.year != time.year
+        or type(state.information.year) is not int
+        or state.market.closed
+        or scene != Campaign.g1(start) or state.government.crown != scene.crown
+        or state.finance.treasury.balance != scene.initial_cash
+        or state.finance.commune.balance != Coins(0) or state.finance.artel.balance != Coins(0)
+        or state.information != CrownSummary(
+            time.opening, time.year, scene.crown, scene.province,
+            scene.initial_cash, scene.price, scene.food_need,
+        )
+    ):
+        raise ValueError("Нарушена исходная граница A1")
+
+
+def _check_flows(state: State, food: _FoodCandidate) -> None:
+    """Годовая сверка по началу, потокам Р/Д/З, списанию З и измерению Н."""
+    accepted, aid, stocks = food.accepted, food.aid, food.stocks
+    market, funds = aid.market, aid.finance
+    record, fact = food.information, food.information.fact
+    source = Position(state.time.opening, state.time.cursor + 1)
+    if not accepted.time.decisions:
+        raise ValueError("Нет решения в пакете года")
+    plan = accepted.time.decisions[-1].request
+    if (
+        accepted.base != state
+        or accepted.time.opening != state.time.opening or accepted.time.year != state.time.year
+        or accepted.time.closed_years != state.time.closed_years
+        or accepted.time.decisions != (*state.time.decisions, Decision(source, plan))
+        or plan.key.opening != source.opening or plan.author != state.government.crown
+        or plan.province != state.campaign.province
+        or accepted.conditions != AidConditions(source, plan.province, plan.limit)
+        or accepted.ceiling != SpendingLimit(source, plan.limit)
+        or funds.reservation != accepted.ceiling or not market.closed
+        or market.sales != funds.payments or market.sales != stocks.deliveries
+        or stocks.deliveries != aid.stocks.deliveries or stocks.use is None
+        or record.before != state.information or fact.source != source
+    ):
+        raise ValueError("Неполный пакет владельцев года")
+
+    quantity = Measures(len(market.sales))
+    spent = quantity * state.market.price
+    if not fact.deficit.value:
+        reason = "Нужда покрыта"
+    elif not stocks.free.value:
+        reason = "Нет предложения"
+    else:
+        reason = "Лимита не хватает на целую меру"
+    for number, sale in enumerate(market.sales, 1):
+        if (
+            sale.source != source or sale.number != number or sale.province != plan.province
+            or sale.seller != state.stocks.seller or sale.recipient != state.stocks.recipient
+            or sale.payer != state.finance.treasury.id or sale.payee != state.finance.commune.id
+            or sale.price != state.market.price
+        ):
+            raise ValueError("Подменена сторона продажи за год")
+    if (
+        funds.spent != spent or funds.released != plan.limit - spent
+        or funds.treasury.id != state.finance.treasury.id
+        or funds.commune.id != state.finance.commune.id or funds.artel != state.finance.artel
+        or funds.treasury.balance + spent != state.finance.treasury.balance
+        or funds.commune.balance != state.finance.commune.balance + spent
+        or market.price != state.market.price or market.seller != state.market.seller
+        or market.offered != state.market.offered or market.remaining != stocks.free
+        or stocks.free + quantity != state.stocks.free or stocks.ration != Measures(0)
+        or stocks.seller != state.stocks.seller or stocks.recipient != state.stocks.recipient
+        or stocks.use.source != source or stocks.use.year != state.time.year
+        or stocks.use.group != state.population.group or stocks.use.household != stocks.recipient
+        or stocks.use.quantity != quantity or fact.consumed != quantity
+        or fact.year != state.time.year or fact.group != state.population.group
+        or fact.deficit + quantity != state.population.need
+        or record.spent != spent or record.delivered != quantity or aid.stop_reason != reason
+        or (fact.deficit.value and stocks.free.value and funds.released.value >= market.price.value)
+    ):
+        raise ValueError("Расхождение годовых потоков")
+
+
+@dataclass(frozen=True, slots=True)
+class _YearCandidate:
+    """Весь результат до фиксации. Основание перехода — позиция в условиях В."""
+
+    conditions: AidConditions
+    continuation: Continuation
+    state: State
+
+
+def _prepare_year(state: State, actor: Crown, plan: AidPlan) -> _YearCandidate:
+    order = G1Order()
+    food = _prepare_food(state, actor, plan, order=order)
+    _check_flows(state, food)
+    terms, time = food.accepted.conditions, food.accepted.time
+    funds, market = food.aid.finance, food.aid.market
+    fact = food.information.fact
+    treasury = funds.treasury.balance
+
+    order.enter("H.03")
+    outcome = state.campaign.continue_g1(time.year, fact, treasury)
+    if outcome != Continuation(state.time.year, fact, treasury):
+        raise ValueError("Нет подтверждения К для продолжения")
+
+    order.enter("H.04")
+    seller = state.campaign.farmers.group
+    report = food.information.summarize(terms, outcome, seller, food.aid.stop_reason)
+    if report != YearReport(food.information, terms.limit, seller, treasury, food.aid.stop_reason):
+        raise ValueError("Неверная сводка года")
+
+    order.enter("A2.01")
+    year, opening = time.next_opening(outcome, report)
+    old = state.time.opening.version
+    if (
+        type(year) is not int or year != state.time.year + 1
+        or opening != Opening(Version(old.branch, old.number + 1), b"VS1/G1/1/A2")
+    ):
+        raise ValueError("Неверное открытие A2")
+
+    order.enter("A2.04")
+    delivery = report.deliver(year, opening, state.government.crown, market.price)
+    if delivery != CrownSummary(
+        opening, year, state.government.crown, state.campaign.province,
+        treasury, state.market.price, state.information.initial_need, report,
+    ):
+        raise ValueError("Неверная доставка A2")
+
+    order.enter("H.06")
+    information = report.finish(delivery)
+    if information != delivery:
+        raise ValueError("И не подтвердил доставку")
+    closed = time.close_year(opening, information)
+    if (
+        type(closed) is not Timekeeping or type(closed.closed_years) is not int
+        or type(closed.year) is not int
+        or closed != Timekeeping(opening, year, state.time.closed_years + 1, time.decisions)
+    ):
+        raise ValueError("Вр не подтвердил единственное закрытие года")
+    result = State(
+        state.campaign, closed, state.government, funds, food.stocks, market,
+        state.population, information,
+    )
+    candidate = _YearCandidate(terms, outcome, result)
+    # H.06 сверяет именно собранный пакет с подтверждениями всех владельцев.
+    boundary = candidate.state
+    if (
+        candidate.conditions != terms or candidate.continuation != outcome
+        or boundary.campaign != state.campaign or boundary.time != closed
+        or boundary.government != state.government or boundary.finance != funds
+        or boundary.stocks != food.stocks or boundary.market != market
+        or boundary.population != state.population or boundary.information != delivery
+    ):
+        raise ValueError("Неполная граница A2")
+    order.finish()
+    return candidate
