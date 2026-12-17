@@ -1,16 +1,20 @@
 """TIME, LEDGER, VIEW, COMMIT. Полная приватная граница VS1."""
 
+from copy import deepcopy
 from dataclasses import fields, replace
 from typing import Any
 
 import pytest
 
 from euforia import simulation
+from euforia.application import Draft, check_draft, confirm
 from euforia.g1 import (
+    Account,
     AidConditions,
     AidPlan,
     Campaign,
     Decision,
+    Finance,
     FoodRecord,
     Position,
     Timekeeping,
@@ -113,6 +117,92 @@ def test_next_choice(monkeypatch: pytest.MonkeyPatch) -> None:
         )
         assert second.base == before
     assert result == before and base == open_g1(START)
+
+
+@pytest.mark.parametrize("entry", ["check_draft", "confirm", "prepare"])
+def test_next_finance_source(monkeypatch: pytest.MonkeyPatch, entry: str) -> None:
+    base = open_g1(START)
+    actor = base.government.crown
+    result = _prepare_year(base, actor, choice(base, 5)).state
+    zero = _prepare_year(base, actor, choice(base, 0)).state
+    same_cash = _prepare_year(base, actor, choice(base, 4)).state
+    assert same_cash.time.opening == result.time.opening
+    assert same_cash.finance.treasury == result.finance.treasury
+
+    def attempt(state: State, limit: int) -> None:
+        plan = choice(state, limit)
+        draft = Draft(plan.key, actor, plan.province, limit)
+        if entry == "check_draft":
+            check_draft(state, actor, draft)
+        elif entry == "confirm":
+            assert confirm(state, actor, draft) == plan
+        else:
+            assert _prepare(state, actor, plan).ceiling.amount == plan.limit
+
+    def forbidden(*args: object) -> None:
+        pytest.fail("Закрытая касса или преждевременное чтение бюджета, регистрация, авторизация")
+
+    repeat = _prepare_year(base, actor, choice(base, 5)).state
+    copied = deepcopy(result.finance)
+    monkeypatch.setattr(Finance, "commune", property(forbidden))
+    monkeypatch.setattr(Finance, "artel", property(forbidden))
+    attempt(zero, 12)
+    for funds in (result.finance, copied, repeat.finance):
+        attempt(replace(result, finance=funds), 9)
+    with pytest.raises(ValueError, match="превышает"):
+        attempt(result, 10)
+
+    monkeypatch.setattr(Account, "balance", property(forbidden))
+    monkeypatch.setattr(Finance, "check_budget", forbidden)
+    monkeypatch.setattr(Timekeeping, "register", forbidden)
+    monkeypatch.setattr(Finance, "authorize", forbidden)
+    for source in (base, zero, same_cash):
+        for limit in (0, 10):
+            with pytest.raises(ValueError):
+                attempt(replace(result, finance=source.finance), limit)
+
+
+def test_next_finance_evidence(monkeypatch: pytest.MonkeyPatch) -> None:
+    base = open_g1(START)
+    actor = base.government.crown
+    result = _prepare_year(base, actor, choice(base, 5)).state
+    plan = choice(result)
+    funds = result.finance
+    sale, = funds.payments
+    other = Position(base.time.opening, 2)
+    assert funds.reservation is not None
+    invalid = (
+        replace(funds, reservation=replace(funds.reservation, source=other)),
+        replace(funds, released=None),
+        replace(funds, released=Coins(1)),
+        replace(funds, payments=(), released=Coins(5)),
+        replace(funds, payments=(replace(sale, source=other),)),
+        replace(funds, payments=(replace(sale, payee=sale.payer),)),
+        replace(funds, payments=(replace(sale, price=PricePerMeasure(2)),)),
+    )
+
+    def forbidden(*args: object) -> None:
+        pytest.fail("Несогласованная Д дошла до бюджета")
+
+    monkeypatch.setattr(Finance, "check_budget", forbidden)
+    with pytest.raises(ValueError):
+        _prepare(replace(result, finance=replace(funds, treasury=base.finance.treasury)), actor, plan)
+    monkeypatch.setattr(Account, "balance", property(forbidden))
+    for wrong in invalid:
+        with pytest.raises(ValueError):
+            _prepare(replace(result, finance=wrong), actor, plan)
+    decision, = result.time.decisions
+    for wrong_decision in (
+        replace(decision, position=other),
+        replace(decision, request=replace(decision.request, key=plan.key)),
+        replace(decision, request=choice(base, 4)),
+    ):
+        time = replace(result.time, decisions=(wrong_decision,))
+        with pytest.raises(ValueError):
+            _prepare(replace(result, time=time), actor, plan)
+    for time in (replace(result.time, decisions=()), replace(result.time, year=1)):
+        with pytest.raises(ValueError):
+            _prepare(replace(result, time=time), actor, plan)
 
 
 def test_old_limit_at_next_choice(monkeypatch: pytest.MonkeyPatch) -> None:

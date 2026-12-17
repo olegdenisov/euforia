@@ -24,7 +24,7 @@ from .g1 import (
     YearReport,
     first_year,
 )
-from .identity import Opening, StartKey, Version
+from .identity import Opening, PlanKey, StartKey, Version
 from .operations import AidResult, consume_food, execute_aid
 from .quantities import Coins, Measures
 from .scheduler import G1Order
@@ -71,6 +71,53 @@ def open_g1(start: StartKey) -> State:
     return State(scene, time, government, finance, stocks, market, population, information)
 
 
+def _check_finance(time: Timekeeping, scene: Campaign, funds: Finance) -> None:
+    """B.01. Сначала основание Д на текущем открытии G1, затем остаток казны."""
+    root = StartKey(scene.treasury.origin.campaign).root
+    first = Opening(root, b"VS1/G1/1/A1")
+    if time.at_year(1) and time.opening == first:
+        if funds.reservation is not None or funds.payments or funds.released is not None:
+            raise ValueError("Чужое основание Д для A1")
+        expected = scene.initial_cash
+    else:
+        if (
+            not time.at_year(2) or time.cursor != 1
+            or time.opening != Opening(Version(root.branch, 1), b"VS1/G1/1/A2")
+        ):
+            raise ValueError("Нет основания Д для этого открытия")
+        decision = time.decisions[-1]
+        source, request = decision.position, decision.request
+        limit = request.limit
+        if (
+            source != Position(first, 1) or request.key != PlanKey(first)
+            or request.author != scene.crown or request.province != scene.province
+            or type(limit) is not Coins or limit.value > scene.initial_cash.value
+            or funds.reservation != SpendingLimit(source, limit)
+        ):
+            raise ValueError("Чужое основание Д для A2")
+
+        # В G1 нужда и предложение покрывают весь доступный казне объём.
+        quantity = Measures(limit.value // scene.price.value)
+        spent = quantity * scene.price
+        if len(funds.payments) != quantity.value or funds.released != limit - spent:
+            raise ValueError("Неверное закрытие резерва Д")
+        for number, sale in enumerate(funds.payments, 1):
+            if (
+                sale.source != source or sale.number != number or sale.province != request.province
+                or sale.payer != scene.treasury or sale.payee != scene.farmers.account
+                or sale.seller != scene.farmers.household or sale.recipient != scene.townspeople.household
+                or sale.price != scene.price or sale.cost != Measures(1) * scene.price
+            ):
+                raise ValueError("Чужой платёж Д")
+        expected = scene.initial_cash - spent
+
+    treasury = funds.treasury
+    if treasury.id != scene.treasury:
+        raise ValueError("Казна другой кампании")
+    if treasury.balance != expected:
+        raise ValueError("Остаток казны расходится с движениями Д")
+
+
 def admit(state: State, actor: Crown, plan: AidPlan, *, require_start: bool = False) -> AidPlan:
     """Проверка B.01 без регистрации. Повторяется для окончательного плана."""
     if type(plan) is not AidPlan:
@@ -84,14 +131,7 @@ def admit(state: State, actor: Crown, plan: AidPlan, *, require_start: bool = Fa
     ):
         raise ValueError("Нарушено открытие A1")
     funds = state.finance
-    # У A1 нет движений. Даже при нулевой помощи Д сохраняет в A2
-    # основание резерва и его снятие. Закрытые кассы здесь не нужны.
-    if time.opening.version.number == 0 and (
-        funds.reservation is not None or funds.payments or funds.released is not None
-    ):
-        raise ValueError("Чужое основание Д для A1")
-    if funds.treasury.id != scene.treasury:
-        raise ValueError("Казна другой кампании")
+    _check_finance(time, scene, funds)
     checked = funds.check_budget(plan.limit)
     return state.government.approve(plan, checked)
 
