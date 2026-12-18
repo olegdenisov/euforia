@@ -1,0 +1,16 @@
+schema|root-original C B V O Section Segment Receipt Pin authority-1
+format|g1-json utf8 ascii-sorted sha256-1 parts-1
+domain|G1 crown mandate group household account decision sale use summary
+scenario|Bor treasury=12 commune=0 artel=0 wheat=4 need=4 price=3
+rules|spend<=treasury whole-unit release consume continue
+policies|crown-aid single-seller no-ties
+order|B.01 B.04 F.01 F.02 G.03 H.03 H.04 A2.01 A2.04 H.06
+positions|A.01 open A.04 deliver B.01 accept B.04 bind F.01 reserve/sale F.02 close G.03 use/fact H.03 continue H.04 report H.06 seal
+address|inactive
+algorithm|inactive
+transform|inactive
+distributions|inactive
+mapping|inactive
+units|coins measures coins-per-measure exact
+facts|bind reserve sale close use food continue report seal
+delivery|summary crown A.04 initial or prior report
