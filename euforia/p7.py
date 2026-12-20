@@ -15,7 +15,7 @@ from typing import Any
 # BEGIN
 _FILES = {
     "__init__.py": "6f422c24b428cdaf6cfbe12f81090b288e5f6005e43dbd23f2cc17a560566831",
-    "canonical.py": "baa85206a81c00a5a07816d154d70b9d232a10bcddac4c139fbe7e1735bc6b43",
+    "canonical.py": "dac0d37e7ad73772e7c4197bb68fa5d716b5d899a119d043d26f45ab0dfbf745",
     "layout.py": "9e50d071124a19a2d436e8f733278fd16ffed95040e4d59763bd8e4c2bd85a9e",
     "identity.py": "c451482c1ba3ec9dbf54d619d4a454c37889013c6841a520a93ba26bb0c8ec41",
     "quantities.py": "888bcb9c9cb1f145c6b72c530dbc5c0c142aa50450e63ee1f84c13c666b3dfe9",

@@ -35,16 +35,24 @@ def counter(value: int, *, year: bool = False) -> int:
     return value
 
 
+def _normalized(a: int, b: int) -> None:
+    # При a = 0 НОД равен b, поэтому допустим только 0/1.
+    require(b > 0 and math.gcd(a, b) == 1, "Ненормализованная дробь")
+
+
 def pair(value: Fraction) -> list[str]:
     require(type(value) is Fraction, "Точная дробь")
-    return [decimal(value.numerator), decimal(value.denominator)]
+    a, b = value.numerator, value.denominator
+    result = [decimal(a), decimal(b)]
+    _normalized(a, b)
+    return result
 
 
 def rational(values: object) -> Fraction:
     if type(values) is not list or len(values) != 2:
         raise ValueError("Пара")
     a, b = map(integer, values)
-    require(b > 0 and math.gcd(a, b) == 1, "Ненормализованная дробь")
+    _normalized(a, b)
     return Fraction(a, b)
 
 

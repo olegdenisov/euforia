@@ -19,7 +19,22 @@ EXPECTED = [
     "tests_mvp/test_container.py::test_replacement",
     "tests_mvp/test_container.py::test_modes_and_damage",
     "tests_mvp/test_container.py::test_external_bounds",
+    "tests_mvp/test_container.py::test_only_next_version",
+    "tests_mvp/test_container.py::test_unlock_during_append",
+    "tests_mvp/test_container.py::test_revocation_on_exit",
+    *[
+        f"tests_mvp/test_container.py::test_coordination[{case}]"
+        for case in ("missing", "corrupt", "instance", "generation")
+    ],
     "tests_mvp/test_format.py::test_bytes",
+    *[
+        f"tests_mvp/test_format.py::test_invalid_ratio[{case}]"
+        for case in ("zero", "gcd", "division", "sign", "length", "digits")
+    ],
+    *[
+        f"tests_mvp/test_format.py::test_invalid_fraction[{case}]"
+        for case in ("gcd", "zero", "sign", "division", "bool-a", "bool-b")
+    ],
     "tests_mvp/test_format.py::test_limits",
     "tests_mvp/test_format.py::test_boundaries",
     "tests_mvp/test_format.py::test_before_projection",

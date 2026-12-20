@@ -3,7 +3,7 @@
 import sqlite3
 
 from .canonical import BLOB_LIMIT, counter, digest, encode, parse, require
-from .layout import G1_BYTES, SECTIONS, SEGMENTS
+from .layout import G1_BYTES, SECTIONS, SEGMENTS, Document
 
 APPLICATION_ID = 0x45554631
 # ANY в STRICT сохраняет класс входа до CHECK, без подстановки '0' или 0.0.
@@ -89,6 +89,77 @@ def create(db: sqlite3.Connection) -> None:
     db.execute("PRAGMA user_version=1")
     for sql in DDL:
         db.execute(sql)
+
+
+def insert(db: sqlite3.Connection, doc: Document, *, creating: bool) -> None:
+    """Только свободные ключи проверенного каркаса. SQL задаёт сам адаптер."""
+    require(db.in_transaction, "Нет транзакции")
+    v = 0 if creating else 1
+    item = doc["history"][v]
+    header = item["header"]
+    c = int(header[1])
+    key = (c, 0, 0, v)
+    if creating:
+        db.execute(
+            "INSERT INTO Campaign VALUES (?,0,0,1,'VS1/G1',?,?,?,?)",
+            (
+                c,
+                encode(doc["campaign"]),
+                header[9],
+                encode(doc["auth"][0]),
+                doc["auth"][1],
+            ),
+        )
+        db.execute(
+            "INSERT INTO Branch VALUES (?,0,0,NULL,NULL,NULL,NULL,0,?)",
+            (c, item["hash"]),
+        )
+    db.execute(
+        "INSERT INTO Boundary VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        (
+            *key,
+            v + 1,
+            v,
+            "ready",
+            header[7][1],
+            None if creating else 0,
+            None if creating else header[8][1],
+            encode(header[10]),
+            item["hash"],
+        ),
+    )
+    for code, revision, size, count, checksum in header[10]:
+        table = "Segment" if code in SEGMENTS else "Section"
+        db.execute(
+            f"INSERT INTO {table} VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (
+                *key,
+                code,
+                revision,
+                int(count),
+                int(size),
+                encode(item["parts"][code]),
+                checksum,
+            ),
+        )
+    receipt = header[11]
+    db.execute(
+        "INSERT INTO Receipt VALUES (?,?,?,?,?,?,?,?,?)",
+        (
+            *key,
+            receipt[0],
+            str(c) if creating else receipt[1][1],
+            None if creating else 0,
+            encode(receipt),
+            receipt[8],
+        ),
+    )
+    if not creating:
+        moved = db.execute(
+            "UPDATE Branch SET head=1,head_hash=? WHERE c=? AND head=0 AND head_hash=?",
+            (item["hash"], c, header[8][1]),
+        )
+        require(moved.rowcount == 1, "Не найдена голова V0")
 
 
 def check(db: sqlite3.Connection) -> None:

@@ -1,7 +1,9 @@
 """Реальные временные файлы G1. Строки фикстуры не являются путём P1 или P4."""
 
+import ctypes
 import fcntl
 import json
+import os
 import shutil
 import sqlite3
 import subprocess
@@ -20,88 +22,26 @@ from euforia.identity import CampaignId, StartKey
 from euforia.simulation import open_g1
 
 
-def fixture_bytes() -> tuple[bytes, bytes]:
+def fixture_bytes(limit: int = 5) -> tuple[bytes, bytes]:
     a = open_g1(StartKey(CampaignId(7)))
-    plan = choice(a, 5)
+    plan = choice(a, limit)
     assert plan is not None
     return encode_g1(a), encode_g1(a, prepare(a, plan))
-
-
-def wire(value: object) -> bytes:
-    return json.dumps(
-        value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-    ).encode()
 
 
 def request(raw: bytes) -> str:
     return str(json.loads(raw)["history"][0]["header"][11][7])
 
 
-def insert_fixture(db: sqlite3.Connection, raw: bytes) -> None:
-    obj = json.loads(raw)
-    j = len(obj["history"]) - 1
-    item = obj["history"][j]
-    h = item["header"]
-    c = int(h[1])
-    v = (c, 0, 0, j)
-    if not j:
-        db.execute(
-            "INSERT INTO Campaign VALUES (?,0,0,1,'VS1/G1',?,?,?,?)",
-            (c, wire(obj["campaign"]), h[9], wire(obj["auth"][0]), obj["auth"][1]),
-        )
-        db.execute(
-            "INSERT INTO Branch VALUES (?,0,0,NULL,NULL,NULL,NULL,0,?)",
-            (c, item["hash"]),
-        )
-    db.execute(
-        "INSERT INTO Boundary VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-        (
-            *v,
-            j + 1,
-            j,
-            "ready",
-            h[7][1],
-            0 if j else None,
-            h[8][1] if j else None,
-            wire(h[10]),
-            item["hash"],
-        ),
-    )
-    for code, rev, size, count, checksum in h[10]:
-        table = "Segment" if code in ("facts", "input", "delivery") else "Section"
-        db.execute(
-            f"INSERT INTO {table} VALUES (?,?,?,?,?,?,?,?,?,?)",
-            (*v, code, rev, int(count), int(size), wire(item["parts"][code]), checksum),
-        )
-    r = h[11]
-    db.execute(
-        "INSERT INTO Receipt VALUES (?,?,?,?,?,?,?,?,?)",
-        (*v, r[0], r[1][1] if j else str(c), 0 if j else None, wire(r), r[8]),
-    )
-    if j:
-        assert (
-            db.execute(
-                "UPDATE Branch SET head=1,head_hash=? WHERE head=0 AND head_hash=?",
-                (item["hash"], h[8][1]),
-            ).rowcount
-            == 1
-        )
-
-
 def seed(root: Path, raw: bytes) -> Path:
     with container.locked(root, 7, request(raw), new=True) as store:
-        assert (
-            store._transaction(
-                lambda db: insert_fixture(db, raw), creating=True
-            ).candidate
-            == raw
-        )
+        assert store._transaction(raw, creating=True).candidate == raw
         assert store.inspect() == raw
         denied(store)
         # Независимое начальное условие только для временной V0. В продукте
         # ни возврат COMMIT, ни наличие правильной V не снимают неопределённость.
         owner = store._owner
-        local._stamp(owner.fd, owner.binding + b"+" + sha256(raw).digest())
+        local._stamp(owner._fd, owner.binding + b"+" + sha256(raw).digest())
         return owner.path
 
 
@@ -111,7 +51,7 @@ def denied(store: container.Container) -> None:
     with pytest.raises(PermissionError):
         store.before_publication()
     with pytest.raises(PermissionError):
-        store._transaction(lambda db: pytest.fail("Достигнута запись"))
+        store._transaction(b"")
 
 
 def test_gate(tmp_path: Path) -> None:
@@ -123,7 +63,7 @@ def test_gate(tmp_path: Path) -> None:
         assert store.inspect() == a
         store.before_calculation()
         store.before_publication()
-        assert store._transaction(lambda db: insert_fixture(db, b)).candidate == b
+        assert store._transaction(b).candidate == b
         assert store.inspect() == b
         denied(store)
     with container.locked(root, 7, request(a)) as reopened:
@@ -188,7 +128,7 @@ def test_wrong_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
             container, "connection", lambda _: sqlite_profile.connection(wrong)
         )
         with pytest.raises(ValueError, match="другая БД"):
-            store._transaction(lambda db: insert_fixture(db, b))
+            store._transaction(b)
     assert path.read_bytes() == wrong.read_bytes() == before
 
 
@@ -216,14 +156,14 @@ def test_lock_loss(tmp_path: Path) -> None:
         assert compete() == 23
         assert store.inspect() == a
         assert compete() == 23
-        fcntl.flock(store._owner.fd, fcntl.LOCK_UN)
+        fcntl.flock(store._owner._fd, fcntl.LOCK_UN)
         with subprocess.Popen(
             cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE
         ) as other:
             try:
                 assert other.stdout and other.stdout.readline() == b"locked\n"
-                with pytest.raises(BlockingIOError):
-                    store._transaction(lambda db: insert_fixture(db, b))
+                with pytest.raises(ValueError, match="Разрыв"):
+                    store._transaction(b)
             finally:
                 other.communicate(b"+", timeout=5)
         assert other.returncode == 0
@@ -242,7 +182,7 @@ def test_replacement(tmp_path: Path) -> None:
         path.rename(root / "original")
         shutil.copyfile(root / "original", path)
         with pytest.raises(ValueError):
-            store._transaction(lambda db: insert_fixture(db, b))
+            store._transaction(b)
     with pytest.raises(ValueError), container.locked(root, 7, request(a)):
         pytest.fail("Копия получила владение")
     assert path.read_bytes() == old and container.view_copy(path, 7).mask == "110000"
@@ -294,7 +234,7 @@ def test_no_reentry(tmp_path: Path) -> None:
         denied(store)
     with container.locked(root, 7, request(a)) as store:
         with pytest.raises(ValueError, match="повторить"):
-            store._transaction(lambda db: pytest.fail("Повтор создания"), creating=True)
+            store._transaction(a, creating=True)
     with (
         pytest.raises(FileExistsError),
         container.locked(root, 7, request(a), new=True),
@@ -308,33 +248,53 @@ def test_lost_lock_without_competitor(tmp_path: Path) -> None:
     seed(root, a)
     with container.locked(root, 7, request(a)) as store:
         assert store.inspect() == a
-        fcntl.flock(store._owner.fd, fcntl.LOCK_UN)
+        fcntl.flock(store._owner._fd, fcntl.LOCK_UN)
         with pytest.raises(ValueError, match="Разрыв"):
             store.before_publication()
         with pytest.raises(ValueError, match="прекращено"):
             store.before_calculation()
 
 
-def test_refuse_mutation(tmp_path: Path) -> None:
-    a, _ = fixture_bytes()
+def test_refuse_mutation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    a, b = fixture_bytes()
+    insert = schema.insert
     for i, sql in enumerate(
-        ("UPDATE Section SET size=size", "DELETE FROM Receipt", "COMMIT")
+        (
+            "UPDATE Section SET size=size",
+            "DELETE FROM Receipt",
+            "COMMIT",
+            "INSERT INTO Section SELECT * FROM Section WHERE true ON CONFLICT DO UPDATE SET size=size",
+            "INSERT OR REPLACE INTO Receipt SELECT * FROM Receipt",
+        )
     ):
         root = tmp_path.resolve() / str(i)
         root.mkdir()
         path = seed(root, a)
         before = path.read_bytes()
 
-        def invalid(db: sqlite3.Connection) -> None:
+        # Дефект самого адаптера под штатным авторизатором. Даже подмена
+        # идентичными строками оставит лишние физические изменения.
+        def invalid(
+            db: sqlite3.Connection, doc: dict[str, Any], *, creating: bool
+        ) -> None:
             db.execute(sql)
+            insert(db, doc, creating=creating)
 
-        with container.locked(root, 7, request(a)) as store:
-            store.inspect()
-            with pytest.raises(sqlite3.DatabaseError) as fault:
-                store._transaction(invalid)
-            assert fault.value.sqlite_errorcode == sqlite3.SQLITE_AUTH
+        with monkeypatch.context() as m, container.locked(root, 7, request(a)) as store:
+            m.setattr(schema, "insert", invalid)
+            assert store.inspect() == a
+            if i < 4:
+                with pytest.raises(sqlite3.DatabaseError) as fault:
+                    store._transaction(b)
+                assert fault.value.sqlite_errorcode == sqlite3.SQLITE_AUTH
+            else:
+                with pytest.raises(ValueError, match="Лишнее изменение"):
+                    store._transaction(b)
             denied(store)
         assert before == path.read_bytes()
+        with container.locked(root, 7, request(a)) as reopened:
+            assert reopened.inspect() == a
+            denied(reopened)
 
 
 def test_recovery_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -350,7 +310,7 @@ def test_recovery_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
 
             m.setattr(local.Owner, "barriers", failed)
             with pytest.raises(OSError):
-                store._transaction(lambda db: insert_fixture(db, b))
+                store._transaction(b)
             denied(store)
     assert container.view_copy(path, 7).mask == "110000"
     with container.locked(root, 7, request(a)) as store:
@@ -383,3 +343,157 @@ def test_build_and_binding(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
         with pytest.raises(ValueError):
             store.before_calculation()
         assert current.inspect() == a
+
+
+def test_only_next_version(tmp_path: Path) -> None:
+    root = tmp_path.resolve()
+    a, b = fixture_bytes()
+    _, other = fixture_bytes(6)
+    assert (
+        sha256(b).hexdigest()
+        == "ecaaf0223408436174ac9fd5d18b800c111ca7ae036f20c37f4dd7b3700befc3"
+    )
+    assert (
+        sha256(other).hexdigest()
+        == "3ccbff81bab8cb4ba73b1dde951303c9e37b5b0c4db4a50c6fc8ab62ab953cdc"
+    )
+    with container.locked(root, 7, request(a), new=True) as new:
+        with pytest.raises(ValueError, match="одной V0"):
+            new._transaction(b, creating=True)
+        assert not new._owner.path.read_bytes()
+
+    base = root / "existing"
+    base.mkdir()
+    path = seed(base, a)
+    with container.locked(base, 7, request(a)) as store:
+        assert store.inspect() == a
+        with pytest.raises(ValueError, match="добавление V1"):
+            store._transaction(a)
+        assert store.inspect() == a
+        assert store._transaction(b).candidate == b
+        # Только исходное условие контрпримера Review B с занятой V1.
+        owner = store._owner
+        local._stamp(owner._fd, owner.binding + b"+" + sha256(b).digest())
+    before = path.read_bytes()
+    with container.locked(base, 7, request(a)) as store:
+        for attempt in (other, b, a):
+            assert store.inspect() == b
+            with pytest.raises(ValueError, match="добавление V1"):
+                store._transaction(attempt)
+            denied(store)
+    assert path.read_bytes() == before
+    with container.locked(base, 7, request(a)) as reopened:
+        assert reopened.inspect() == b
+
+
+def test_unlock_during_append(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path.resolve()
+    a, b = fixture_bytes()
+    path = seed(root, a)
+    before = path.read_bytes()
+    wait = "import sys\nsys.stdin.buffer.read(1)\n"
+    cmd = [sys.executable, "-I", "-B", "-c", wait + _HOLD, str(path.parent / "P1")]
+    insert = schema.insert
+    flock = fcntl.flock
+    with container.locked(root, 7, request(a)) as store:
+        assert store.inspect() == a
+        fd = store._owner._fd
+        lost = False
+        # Освобождение строго после конфликта на втором открытии.
+        with subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        ) as child:
+
+            def interrupted(
+                db: sqlite3.Connection, doc: dict[str, Any], *, creating: bool
+            ) -> None:
+                nonlocal lost
+                insert(db, doc, creating=creating)
+                flock(fd, fcntl.LOCK_UN)
+                lost = True
+                assert child.stdin and child.stdout
+                child.stdin.write(b"+")
+                child.stdin.flush()
+                assert child.stdout.readline() == b"locked\n"
+
+            def conflict(number: int, mode: int) -> None:
+                assert number != fd
+                # Отказ нужен уже на этой проверке, до следующей пробы
+                # освободившегося файла.
+                assert child.returncode is None
+                try:
+                    flock(number, mode)
+                except BlockingIOError:
+                    if child.poll() is None and lost:
+                        child.communicate(b"+", timeout=5)
+                        assert child.returncode == 0
+                    raise
+
+            try:
+                with monkeypatch.context() as m:
+                    m.setattr(schema, "insert", interrupted)
+                    m.setattr(fcntl, "flock", conflict)
+                    with pytest.raises(ValueError, match="Разрыв"):
+                        store._transaction(b)
+                    assert child.returncode == 0
+            finally:
+                if child.poll() is None:
+                    child.kill()
+        with pytest.raises(ValueError, match="прекращено"):
+            store.inspect()
+    assert before == path.read_bytes()
+    with container.locked(root, 7, request(a)) as fresh:
+        assert fresh.inspect() == a
+        denied(fresh)
+
+
+def test_revocation_on_exit(tmp_path: Path) -> None:
+    root = tmp_path.resolve()
+    a, b = fixture_bytes()
+    seed(root, a)
+    with (
+        pytest.raises(RuntimeError, match="Обрыв"),
+        container.locked(root, 7, request(a)) as old,
+    ):
+        assert old.inspect() == a
+        raise RuntimeError("Обрыв")
+    with container.locked(root, 7, request(a)) as fresh:
+        for action in (old.inspect, old.before_calculation, old.before_publication):
+            with pytest.raises(ValueError, match="прекращено"):
+                action()
+        with pytest.raises(ValueError, match="прекращено"):
+            old._transaction(b)
+        assert fresh.inspect() == a
+        fresh.before_calculation()
+
+
+@pytest.mark.parametrize("damage", ["missing", "corrupt", "instance", "generation"])
+def test_coordination(tmp_path: Path, damage: str) -> None:
+    root = tmp_path.resolve()
+    a, _ = fixture_bytes()
+    path = seed(root, a)
+    lock = path.parent / "P1"
+    before = path.read_bytes()
+    with lock.open("r+b") as p1:
+        fd = p1.fileno()
+        stamp = local._stamp(fd)
+        if damage == "missing":
+            assert ctypes.CDLL(None).fremovexattr(fd, local._ATTR, 0) == 0
+        elif damage == "generation":
+            os.pwrite(fd, b"+", lock.stat().st_size)
+        elif damage == "corrupt":
+            os_result = ctypes.CDLL(None).fsetxattr(fd, local._ATTR, stamp, 64, 0, 4)
+            assert os_result == 0
+        else:
+            local._stamp(fd, bytes([stamp[0] ^ 1]) + stamp[1:])
+    header = lock.read_bytes()
+    for _ in range(2):
+        with (
+            pytest.raises((ValueError, OSError)),
+            container.locked(root, 7, request(a)),
+        ):
+            pytest.fail("Недоказанный экземпляр получил допуск")
+    assert lock.read_bytes() == header and path.read_bytes() == before
+    assert container.view_copy(path, 7).mask == "110000"

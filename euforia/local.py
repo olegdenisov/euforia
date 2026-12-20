@@ -4,17 +4,20 @@ import ctypes
 import fcntl
 import os
 import re
+import select
 import stat
 import sys
 from collections.abc import Iterator
-from contextlib import contextmanager
-from dataclasses import dataclass, field
+from contextlib import closing, contextmanager
+from dataclasses import dataclass, field, replace
 from hashlib import sha256
 from pathlib import Path
 from threading import Event, get_ident
 
 from .canonical import FILE_LIMIT, counter, require
 
+# Darwin, sys/event.h. Python экспортирует EVFILT_VNODE, но не NOTE_FUNLOCK.
+_NOTE_FUNLOCK = 0x100
 _EXCLUSIVE = fcntl.LOCK_EX | fcntl.LOCK_NB
 _DIR = os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW
 _FILE = os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK
@@ -98,16 +101,48 @@ def _stamp(fd: int, value: bytes | None = None, *, create: bool = False) -> byte
     return buf.raw
 
 
+def _event(fd: int, flags: int) -> select.kevent:
+    return select.kevent(
+        fd, filter=select.KQ_FILTER_VNODE, flags=flags, fflags=_NOTE_FUNLOCK
+    )
+
+
+@contextmanager
+def _exclusive(lock: Path, new: bool) -> Iterator[tuple[int, select.kqueue]]:
+    """Единственный захват. Наблюдение действует до отзыва допуска."""
+    with closing(select.kqueue()) as watch:
+        fd = os.open(lock, _FILE | (_NEW if new else 0), 0o600)
+        registered = False
+        try:
+            watch.control([_event(fd, select.KQ_EV_ADD | select.KQ_EV_CLEAR)], 0, 0)
+            registered = True
+            fcntl.flock(fd, _EXCLUSIVE)
+            yield fd, watch
+        finally:
+            # При внешнем закрытии fd ядро удаляет регистрацию. В этом
+            # случае не закрываем другой файл, получивший тот же номер.
+            owned = True
+            try:
+                if registered:
+                    watch.control([_event(fd, select.KQ_EV_DELETE)], 0, 0)
+            except FileNotFoundError:
+                owned = False
+            finally:
+                if owned:
+                    os.close(fd)
+
+
 @dataclass(frozen=True, slots=True)
 class Owner:
     directory: Path
     campaign: int
     request_hash: str
-    fd: int
+    _fd: int
+    _watch: select.kqueue
     pid: int
     binding: bytes
     thread: int = field(default_factory=get_ident)
-    revoked: Event = field(default_factory=Event)
+    _revoked: Event = field(default_factory=Event)
 
     @property
     def path(self) -> Path:
@@ -123,26 +158,32 @@ class Owner:
             "Владелец C",
         )
         current = regular(lock)
-        require(os.path.samestat(current, os.fstat(self.fd)), "Подмена P1")
+        require(os.path.samestat(current, os.fstat(self._fd)), "Подмена P1")
         header = _header(self.campaign, self.request_hash)
         # В G1 допустим только нулевой хвост. Отказать и при единственной метке.
         require(
             current.st_size == len(header)
-            and os.pread(self.fd, len(header), 0) == header,
+            and os.pread(self._fd, len(header), 0) == header,
             "Поколение или основание C",
         )
-        # Нельзя молча приобрести утраченную блокировку заново. Независимое
-        # открытие должно конфликтовать, а исходное описание — владеть само.
+        # Второе открытие проверяет исключительность сейчас. Даже если
+        # конкурент уже ушёл, событие об утрате остаётся в очереди.
         other = os.open(lock, _FILE)
         try:
             try:
-                fcntl.flock(other, _EXCLUSIVE)
+                fcntl.flock(other, fcntl.LOCK_SH | fcntl.LOCK_NB)
             except BlockingIOError:
-                fcntl.flock(self.fd, _EXCLUSIVE)
+                pass
             else:
                 raise ValueError("Разрыв владения")
         finally:
             os.close(other)
+        # EV_ENABLE без EV_ADD не восстанавливает утраченную регистрацию.
+        # Любое событие, включая EV_ERROR, навсегда отзывает этот допуск.
+        require(
+            not self._watch.control([_event(self._fd, select.KQ_EV_ENABLE)], 1, 0),
+            "Разрыв владения",
+        )
         db = regular(self.path)
         names = (
             str(self.directory),
@@ -152,26 +193,30 @@ class Owner:
         )
         return sha256(header + repr(names).encode()).digest()
 
+    def revoke(self) -> None:
+        self._revoked.set()
+
     def check(self) -> bytes:
-        require(not self.revoked.is_set(), "Владение прекращено")
+        require(not self._revoked.is_set(), "Владение прекращено")
         try:
             return self._check()
         except BaseException:
-            self.revoked.set()
+            self.revoke()
             raise
 
     def _check(self) -> bytes:
         require(self.binding == self._identity(), "Изменился рабочий экземпляр")
-        stamp = _stamp(self.fd)
+        stamp = _stamp(self._fd)
         require(
-            stamp[:32] == self.binding and stamp[32:33] in (b"?", b"+"),
+            stamp[:32] == self.binding
+            and (stamp[32:] == b"?" + bytes(32) or stamp[32:33] == b"+"),
             "Подмена экземпляра",
         )
         return stamp[32:]
 
     def pending(self) -> None:
         self.check()
-        _stamp(self.fd, self.binding + b"?" + bytes(32))
+        _stamp(self._fd, self.binding + b"?" + bytes(32))
         directory_barrier(self.directory)
 
     def barriers(self) -> None:
@@ -214,10 +259,8 @@ def ownership(
     lock = directory / "P1"
     if not new:
         regular(lock)
-    fd = os.open(lock, _FILE | (_NEW if new else 0), 0o600)
-    try:
-        fcntl.flock(fd, _EXCLUSIVE)
-        owner = Owner(directory, campaign, request_hash, fd, os.getpid(), b"")
+    with _exclusive(lock, new) as (fd, watch):
+        owner = Owner(directory, campaign, request_hash, fd, watch, os.getpid(), b"")
         if new:
             require(os.write(fd, header) == len(header), "Обрыв резервирования")
             flush(fd)
@@ -228,15 +271,12 @@ def ownership(
             finally:
                 os.close(empty)
             directory_barrier(directory)
-        binding = owner._identity()
-        owner = Owner(directory, campaign, request_hash, fd, os.getpid(), binding)
-        if new:
-            _stamp(fd, binding + b"?" + bytes(32), create=True)
-            directory_barrier(directory)
-        owner.check()
         try:
+            owner = replace(owner, binding=owner._identity())
+            if new:
+                _stamp(fd, owner.binding + b"?" + bytes(32), create=True)
+                directory_barrier(directory)
+            owner.check()
             yield owner
         finally:
-            owner.revoked.set()
-    finally:
-        os.close(fd)
+            owner.revoke()

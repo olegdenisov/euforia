@@ -74,16 +74,38 @@ def test_bytes() -> None:
     for number in (True, 1, None, "-0", "00", "+1", "١", "1.0", "1e2", "1\n"):
         with pytest.raises(ValueError):
             integer(number)
-    for ratio in (
+
+
+@pytest.mark.parametrize(
+    "ratio",
+    [
         ["0", "2"],
         ["2", "4"],
         ["1", "0"],
         ["1", "-2"],
         ["1"],
         ["1", "9" * 1025],
-    ):
-        with pytest.raises(ValueError):
-            rational(bad)
+    ],
+    ids=["zero", "gcd", "division", "sign", "length", "digits"],
+)
+def test_invalid_ratio(ratio: list[str]) -> None:
+    with pytest.raises(ValueError):
+        rational(ratio)
+
+
+@pytest.mark.parametrize(
+    "a,b", [(2, 4), (0, 3), (1, -3), (1, 0), (True, 3), (1, True)],
+    ids=["gcd", "zero", "sign", "division", "bool-a", "bool-b"],
+)
+def test_invalid_fraction(a: int, b: int) -> None:
+    class Source:
+        def as_integer_ratio(self) -> tuple[int, int]:
+            return a, b
+
+    # Конструктор доверяет обещанию источника о нормализации.
+    value = Fraction(Source())
+    with pytest.raises(ValueError):
+        pair(value)
 
 
 def test_limits() -> None:
@@ -94,6 +116,9 @@ def test_limits() -> None:
             for number in (Fraction(1, abs(n)), Fraction(n, 1)):
                 assert rational(pair(number)) == number
     for n in (-(10**1024), 10**1024):
+        for value in (Fraction(n, 1), Fraction(1, abs(n))):
+            with pytest.raises(ValueError):
+                pair(value)
         with pytest.raises(ValueError):
             integer(str(n))
         with pytest.raises(ValueError):

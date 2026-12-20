@@ -1,15 +1,15 @@
 """Закрытый вход G1. Владение не означает ни готовности P6, ни успеха записи."""
 
 import sqlite3
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 
 from . import schema
-from .canonical import require
-from .layout import read
+from .canonical import encode, require
+from .layout import envelope, read
 from .local import Owner, directory_barrier, ownership, regular
 from .p7 import Selection, assess
 from .sqlite_profile import connection, verify
@@ -81,9 +81,12 @@ class Container:
         self._head: bytes | None = None
 
     def _check(self, db: sqlite3.Connection, fd: int) -> bytes:
-        mark = self._owner.check()
-        verify(db, self._owner.path, fd)
-        return mark
+        try:
+            verify(db, self._owner.path, fd)
+            return self._owner.check()
+        except BaseException:
+            self._owner.revoke()
+            raise
 
     def inspect(self) -> bytes:
         """Проверка оригинала при входе и восстановлении. Не решает судьбу ключа."""
@@ -104,10 +107,8 @@ class Container:
         return raw
 
     def _admitted(self) -> bytes:
-        if (
-            self._head is None
-            or self._owner.check() != b"+" + sha256(self._head).digest()
-        ):
+        mark = self._owner.check()
+        if self._head is None or mark != b"+" + sha256(self._head).digest():
             self._head = None
             raise PermissionError("Вход закрыт до установления исхода P6")
         return self._head
@@ -118,10 +119,8 @@ class Container:
     def before_publication(self) -> None:
         self._admitted()
 
-    def _transaction(
-        self, change: Callable[[sqlite3.Connection], None], *, creating: bool = False
-    ) -> Unconfirmed:
-        """Закрытая техническая фаза до подтверждения. Только временные данные до T16.
+    def _transaction(self, candidate: bytes, *, creating: bool = False) -> Unconfirmed:
+        """Закрытая техническая фаза до подтверждения. Только временные данные T12.
 
         Возвращает прочитанные байты кандидата для сверки. Не подтверждает
         переключение. Нативный unix скрывает отказ F_FULLFSYNC за fsync,
@@ -144,23 +143,44 @@ class Container:
             db.execute("BEGIN IMMEDIATE")
             try:
                 require(self._check(db, fd) == mark, "Изменилось основание")
-                if before is not None:
+                doc = read(candidate)
+                history = doc["history"]
+                if before is None:
                     require(
-                        _snapshot(db, owner.campaign, owner.request_hash) == before,
-                        "Изменилась проверенная голова",
+                        len(history) == 1
+                        and owner.path.stat().st_size == 0
+                        and db.execute("SELECT 1 FROM sqlite_schema LIMIT 1").fetchone()
+                        is None,
+                        "Создание требует пустого места и одной V0",
+                    )
+                else:
+                    current = _snapshot(db, owner.campaign, owner.request_hash)
+                    require(current == before, "Изменилась проверенная голова")
+                    # Каркас первой V включает прежнюю голову, У, М и квитанцию.
+                    prefix = envelope(doc["campaign"], [history[0]["parts"]])
+                    require(
+                        len(history) == 2 and encode(prefix) == current,
+                        "Допустимо только добавление V1 к исходной V0",
                     )
                 owner.pending()
                 if creating:
                     schema.create(db)
                 self._check(db, fd)
+                changes = db.total_changes
                 db.set_authorizer(_append_only)
                 try:
-                    change(db)
+                    schema.insert(db, doc, creating=creating)
                 finally:
                     db.set_authorizer(None)
                 require(db.in_transaction, "Транзакция утрачена")
                 self._check(db, fd)
                 raw = _snapshot(db, owner.campaign, owner.request_hash)
+                require(raw == candidate, "Записан другой образ")
+                # 8 секций, 3 сегмента, V и Receipt, плюс C и B либо сдвиг головы.
+                require(
+                    db.total_changes - changes == (15 if creating else 14),
+                    "Лишнее изменение строк G1",
+                )
                 self._check(db, fd)
                 # unix может скрыть EIO на fsync каталога создаваемого журнала.
                 # При cache_spill=0 страницы БД ещё не менялись.
